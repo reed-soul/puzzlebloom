@@ -95,8 +95,31 @@ describe('merging', () => {
     const second = settle(secondDrop, 180);
     expect(second.blooms.map((creature) => TIERS[creature.tier].name)).toEqual(['bunny']);
     expect(second.score).toBe(6);
-    expect(second.pending.tier).toBe(4);
+    expect(TIERS[second.pending.tier].name).toBe('bunny');
     expect(second.nextTier).toBe(1);
+  });
+
+  it('lets a third drop grow the first sprout, then resumes the random queue', () => {
+    const rollFrog = () => 0.99;
+    const rollAnt = () => 0;
+    const first = settle(drop(createBloom(), rollFrog), 180);
+    const bunny = settle(drop(first, rollFrog), 180);
+    expect(bunny.blooms.map((creature) => TIERS[creature.tier].name)).toEqual(['bunny']);
+    expect(TIERS[bunny.pending.tier].name).toBe('bunny');
+    const sprout = settle(drop(bunny, rollAnt), 180);
+    expect(sprout.blooms.map((creature) => TIERS[creature.tier].name)).toEqual(['sprout']);
+    expect(sprout.score).toBe(18);
+    expect(TIERS[sprout.pending.tier].name).toBe('frog');
+    expect(TIERS[sprout.nextTier].name).toBe('ant');
+  });
+
+  it('does not award a sprout when the opening bunny is dropped elsewhere', () => {
+    const first = settle(drop(aim(createBloom(), JAR.mouth.left)), 180);
+    const bunny = settle(drop(first), 180);
+    const split = settle(drop(aim(bunny, JAR.mouth.right)), 180);
+    expect(split.blooms.map((creature) => TIERS[creature.tier].name)).toEqual(['bunny', 'bunny']);
+    expect(split.score).toBe(6);
+    expect(TIERS[split.bestTier].name).toBe('bunny');
   });
 
   it('does not award a bunny when the two opening ants land apart', () => {

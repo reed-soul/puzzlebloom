@@ -104,7 +104,7 @@
     },
     "/play/flow": {
       "title": "Flow Paths — join matching colours | PuzzleBloom",
-      "description": "Numberlink for children: draw colour paths that must not cross, until the garden is filled. Drag with a finger; lift to stop.",
+      "description": "Numberlink for children: drag or tap to connect matching shapes. Start with one path, learn to go around other paths, then fill the whole board.",
       "changeFrequency": "monthly",
       "priority": 0.7
     },

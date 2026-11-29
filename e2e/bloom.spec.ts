@@ -23,6 +23,8 @@ test.describe('bloom drop', () => {
     await expect(page.locator('.pb-bloom__over')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Drop into the jar' })).toBeEnabled();
     await expect(page.getByRole('status')).toHaveText('Tap the jar to drop an ant.');
+    await expect(page.getByRole('img', { name: 'ant and ant make a bunny' })).toBeInViewport();
+    await expect(page.locator('.pb-bloom__drop-cue')).toBeVisible();
 
     // Geometry, not just existence: this game shipped once with a stage that
     // rendered at 6×3px because an invalid CSS division collapsed the scale
@@ -35,6 +37,36 @@ test.describe('bloom drop', () => {
     expect(box!.height).toBeGreaterThan(150);
     expect(box!.height).toBeGreaterThan(box!.width);
     expect(box!.width / box!.height).toBeGreaterThan(0.6); // 340/440 ≈ 0.77, with margin
+    expect(problems).toEqual([]);
+  });
+
+  test('a short phone still shows the recipe, the first drop, and the jar floor', async ({
+    page,
+  }, testInfo) => {
+    const problems = trackProblems(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/play/bloom/');
+
+    const recipe = page.getByRole('img', { name: 'ant and ant make a bunny' });
+    const jar = page.getByRole('button', { name: 'Drop into the jar' });
+    await expect(recipe).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.pb-bloom__drop-cue')).toBeInViewport();
+
+    if (testInfo.project.use.hasTouch) await jar.tap();
+    else await jar.click();
+
+    const ant = page.locator('.pb-bloom__dom-stage .pb-bloom__tier:not(.pb-bloom__tier--pending)').first();
+    await expect(ant).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await ant.boundingBox();
+        const stage = await page.locator('.pb-bloom__stage').boundingBox();
+        if (!box || !stage) return 0;
+        return (box.y + box.height / 2 - stage.y) / stage.height;
+      })
+      .toBeGreaterThan(0.7);
+    await expect(ant).toBeInViewport({ ratio: 0.9 });
+    await expect(recipe).toBeInViewport({ ratio: 1 });
     expect(problems).toEqual([]);
   });
 
@@ -53,7 +85,7 @@ test.describe('bloom drop', () => {
     await page.mouse.down();
     await page.mouse.move(box!.x - 4, y);
     await page.mouse.up();
-    await expect(page.getByRole('status')).toHaveText('Drop the next ant in the same spot.');
+    await expect(page.getByRole('status')).toHaveText('Drop an ant in the same spot.');
     const guide = page.locator('.pb-bloom__guide');
     await expect(guide).toBeVisible();
     expect(Number(await guide.locator('line').getAttribute('x1'))).toBeLessThan(140);
@@ -100,10 +132,10 @@ test.describe('bloom drop', () => {
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Space');
-    await expect(page.getByRole('status')).toHaveText('Drop the next ant in the same spot.');
+    await expect(page.getByRole('status')).toHaveText('Drop an ant in the same spot.');
     expect(Number(await page.locator('.pb-bloom__guide line').getAttribute('x1'))).toBeLessThan(150);
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('status')).toHaveText('Two ants made a bunny!');
+    await expect(page.getByRole('status')).toHaveText('A bunny! Match two bunnies.');
     await expect(page.getByText(/Move to aim/)).toBeVisible();
     await exit.focus();
     await page.keyboard.press('Enter');
@@ -111,7 +143,7 @@ test.describe('bloom drop', () => {
     expect(problems).toEqual([]);
   });
 
-  test('the first two drops make the bunny shown on the garden door', async ({ page }, testInfo) => {
+  test('real merges make the cover bunny and introduce the next goal', async ({ page }, testInfo) => {
     const problems = trackProblems(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
@@ -126,15 +158,51 @@ test.describe('bloom drop', () => {
     const tap = () => (testInfo.project.use.hasTouch ? jar.tap() : jar.click());
     await tap();
     await expect(page.locator('.pb-bloom__guide')).toBeVisible();
+    await expect(page.locator('.pb-bloom__drop-cue')).toHaveCount(0);
     await expect(page.locator('.pb-bloom__score strong')).toHaveText('0');
     await tap();
-    await expect(page.getByRole('status')).toHaveText('Two ants made a bunny!');
+    await expect(page.getByRole('status')).toHaveText('A bunny! Match two bunnies.');
     await expect(page.locator('.pb-bloom__score strong')).toHaveText('6');
     await expect(page.locator('.pb-bloom__guide')).toHaveCount(0);
     const friend = page.locator('.pb-bloom__dom-stage .pb-bloom__tier:not(.pb-bloom__tier--pending) img');
     await expect(friend).toHaveAttribute('src', resultArt!);
+    const recipe = page.getByRole('img', { name: 'bunny and bunny make a sprout' });
+    await expect(recipe).toBeInViewport({ ratio: 1 });
+    await expect(recipe.locator('.pb-bloom__recipe-result')).toHaveAttribute('src', /creature-sprout\.png$/);
+    await expect(page.locator('.pb-bloom__tier--pending img')).toHaveAttribute('src', resultArt!);
     await tap();
-    await expect(page.getByRole('status')).toHaveText('Let matching friends touch.');
+    await expect(page.getByRole('status')).toHaveText('A sprout! What grows next?');
+    await expect(page.locator('.pb-bloom__score strong')).toHaveText('18');
+    await expect(friend).toHaveAttribute('src', /creature-sprout\.png$/);
+    await expect(page.getByRole('img', { name: 'sprout and sprout make a fox' })).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test('a missed bunny drop keeps the jar and the current goal', async ({ page }, testInfo) => {
+    const problems = trackProblems(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/play/bloom/');
+    const jar = page.getByRole('button', { name: 'Drop into the jar' });
+    const box = (await jar.boundingBox())!;
+    const tapAt = (fraction: number) => {
+      const position = { x: box.width * fraction, y: box.height / 2 };
+      return testInfo.project.use.hasTouch ? jar.tap({ position }) : jar.click({ position });
+    };
+    await tapAt(0.2);
+    await tapAt(0.2);
+    await expect(page.getByRole('img', { name: 'bunny and bunny make a sprout' })).toBeVisible();
+    await tapAt(0.8);
+    const bunnies = page.locator('.pb-bloom__dom-stage .pb-bloom__tier--1:not(.pb-bloom__tier--pending)');
+    await expect(bunnies).toHaveCount(2);
+    await expect
+      .poll(async () => {
+        const secondBunny = await bunnies.nth(1).boundingBox();
+        return secondBunny ? (secondBunny.y - box.y) / box.height : 0;
+      })
+      .toBeGreaterThan(0.75);
+    await expect(page.getByRole('img', { name: 'bunny and bunny make a sprout' })).toBeVisible();
+    await expect(page.locator('.pb-bloom__score strong')).toHaveText('6');
+    await expect(jar).toBeEnabled();
     expect(problems).toEqual([]);
   });
 
@@ -165,7 +233,9 @@ test.describe('bloom drop', () => {
     await jar.press('Space');
     await expect(page.locator('.pb-bloom__guide')).toBeVisible();
     await jar.press('Space');
-    await expect(page.getByRole('status')).toHaveText('Two ants made a bunny!');
+    await expect(page.getByRole('img', { name: 'bunny and bunny make a sprout' })).toBeVisible();
+    await jar.press('Space');
+    await expect(page.locator('.pb-bloom__score strong')).toHaveText('18');
     expect(problems).toEqual([]);
     await browser.close();
   });

@@ -1,15 +1,14 @@
-import { begin, createFlow, endDrag, extend, isComplete, PUZZLES } from '@puzzlebloom/flow-engine';
-import { Button, chime, Icon, Segmented } from '@puzzlebloom/ui';
-import { type PointerEvent, useState } from 'react';
+import { createFlow, isComplete, isConnected, PUZZLES } from '@puzzlebloom/flow-engine';
+import { Button, chime, Icon } from '@puzzlebloom/ui';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FlowBoard } from './FlowBoard';
 import './flow.css';
 
-const PALETTE = [
-  'var(--pb-brand)',
-  'var(--pb-accent)',
-  'var(--pb-sky)',
-  'color-mix(in oklab, var(--pb-success) 70%, var(--pb-surface))',
-  'color-mix(in oklab, var(--pb-danger) 45%, var(--pb-surface))',
-];
+const GUIDE = [
+  { title: 'Connect the leaves', instruction: 'Drag along the dots, or tap each square.' },
+  { title: 'Make room for two paths', instruction: 'Join matching shapes without crossing paths.' },
+  { title: 'Fill the garden', instruction: 'Join matching shapes. Cover every square without crossing.' },
+] as const;
 
 interface Props {
   onExit?: () => void;
@@ -18,138 +17,113 @@ interface Props {
 export function FlowPathsGame({ onExit }: Props) {
   const [index, setIndex] = useState(0);
   const [state, setState] = useState(() => createFlow(0));
-  const size = state.puzzle.size;
-  const complete = isComplete(state);
+  const boardRef = useRef<HTMLFieldSetElement>(null);
+  const focusOnDeal = useRef(false);
+  const previousCount = useRef(0);
+  const { pairs, fillAll, size } = state.puzzle;
+  const connected = new Set(pairs.filter((pair) => isConnected(state, pair)).map((pair) => pair.color));
+  const count = connected.size;
+  const filled = new Set([...pairs.flatMap(({ a, b }) => [a, b]), ...Object.values(state.paths).flat()]).size;
+  const complete = count === pairs.length && isComplete(state);
+  const { title, instruction } = GUIDE[Math.min(index, GUIDE.length - 1)];
+  const lastPuzzle = index === PUZZLES.length - 1;
+
+  let message = index === 0 ? 'One pair to connect.' : `${count} of ${pairs.length} paths connected.`;
+  if (state.blocked !== null) message = 'Go around the other path.';
+  else if (complete) message = count === 1 ? 'Path connected!' : 'All paths connected!';
+  else if (count === pairs.length) message = 'Now fill the empty squares.';
+
+  useEffect(() => {
+    if (count > previousCount.current) chime(complete ? 0.85 : 0.55, 0.07);
+    previousCount.current = count;
+  }, [complete, count]);
+
+  useLayoutEffect(() => {
+    if (focusOnDeal.current) {
+      focusOnDeal.current = false;
+      boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+    }
+  });
 
   const deal = (next: number) => {
     setIndex(next);
     setState(createFlow(next));
   };
 
-  const cellFromPoint = (event: PointerEvent<HTMLDivElement>): number | null => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    const c = Math.floor((x / rect.width) * size);
-    const r = Math.floor((y / rect.height) * size);
-    if (r < 0 || c < 0 || r >= size || c >= size) return null;
-    return r * size + c;
-  };
-
-  const colorOf = (cell: number): number | null => {
-    for (const [key, path] of Object.entries(state.paths)) {
-      if (path.includes(cell)) return Number(key);
-    }
-    return null;
-  };
-
-  const finishDrag = () => {
-    setState((s) => {
-      const next = endDrag(s);
-      if (isComplete(next) && !isComplete(s)) chime(0.85);
-      return next;
-    });
-  };
-
   return (
     <div className="pb-play pb-flow">
-      <h1 className="sr-only">Flow Paths for kids</h1>
-      <header className="pb-play__bar">
+      <header className="pb-flow__header">
         {onExit ? (
-          <button type="button" className="pb-back" onClick={onExit} aria-label="Back to the garden">
-            <Icon name="arrowLeft" size={20} />
-          </button>
-        ) : null}
-        <div className="pb-play__meta">
-          <span className="pb-play__level">Flow Paths</span>
-        </div>
-      </header>
-      <div className="pb-play__body">
-        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would bring default border/padding this board does not want */}
-        <div
-          className="pb-flow-board"
-          style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}
-          role="group"
-          aria-label={`Colour paths, ${size} by ${size}`}
-          onPointerDown={(event) => {
-            const cell = cellFromPoint(event);
-            if (cell === null) return;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            setState((s) => begin(s, cell));
-          }}
-          onPointerMove={(event) => {
-            if (event.buttons === 0) return;
-            const cell = cellFromPoint(event);
-            if (cell === null) return;
-            setState((s) => extend(s, cell));
-          }}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-        >
-          {Array.from({ length: size * size }, (_, cell) => {
-            const color = colorOf(cell);
-            const term = state.puzzle.pairs.some((p) => p.a === cell || p.b === cell);
-            const termColor = state.puzzle.pairs.find((p) => p.a === cell || p.b === cell)?.color;
-            const paint = color ?? termColor ?? null;
-            return (
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: the index is the cell coordinate
-                key={cell}
-                className={`pb-flow-cell${term ? ' is-end' : ''}${color !== null ? ' is-path' : ''}`}
-                style={{
-                  color: paint !== null ? PALETTE[paint] : undefined,
-                  background: paint !== null && !term ? PALETTE[paint] : undefined,
-                }}
-              />
-            );
-          })}
-        </div>
-        <aside className="pb-play__side">
-          <p className="pb-calm-note">
-            Drag from a coloured end to its matching end. Paths may not cross, and they should fill the
-            garden.
-          </p>
-          <Segmented
-            label="Puzzle"
-            value={String(index)}
-            options={PUZZLES.map((_, i) => ({
-              value: String(i),
-              label: `${i + 1}`,
-              hint: `${PUZZLES[i].size}×${PUZZLES[i].size}`,
-            }))}
-            onChange={(v) => deal(Number(v))}
-            size="sm"
+          <Button
+            className="pb-flow__back"
+            iconLeft="arrowLeft"
+            aria-label="Back to the garden"
+            onClick={onExit}
           />
-          <Button variant="quiet" size="sm" block iconLeft="sparkle" onClick={() => deal(index)}>
+        ) : null}
+        <h1>
+          Flow Paths<span className="sr-only"> for kids</span>
+        </h1>
+      </header>
+      <div className="pb-flow__play">
+        <div className="pb-flow__guide">
+          <h2>{title}</h2>
+          <p id="pb-flow-instruction">{instruction}</p>
+          <p id="pb-flow-keyboard" className="sr-only">
+            Move with the arrow keys. Press Enter or Space to start a path and add squares. Press the tip
+            again or press Escape to put down the path.
+          </p>
+        </div>
+        <FlowBoard
+          key={index}
+          ref={boardRef}
+          state={state}
+          setState={setState}
+          connected={connected}
+          complete={complete}
+          guided={index === 0}
+        />
+        <div className="pb-flow__outcome">
+          <p className={`pb-flow__status${complete ? ' is-complete' : ''}`} role="status">
+            {complete ? <Icon name="check" /> : null}
+            {message}
+          </p>
+          {fillAll ? (
+            <p className="pb-flow__spaces">
+              {filled} of {size * size} squares filled
+            </p>
+          ) : null}
+          {complete ? (
+            <Button
+              className="pb-flow__next"
+              variant="primary"
+              size="sm"
+              iconRight={lastPuzzle ? 'redo' : 'arrowRight'}
+              onClick={() => {
+                focusOnDeal.current = true;
+                deal(lastPuzzle ? index : index + 1);
+              }}
+            >
+              {lastPuzzle ? 'Try again' : 'Next puzzle'}
+            </Button>
+          ) : null}
+        </div>
+        <div className="pb-flow__controls">
+          <label className="pb-flow__picker">
+            Puzzle
+            <select value={index + 1} onChange={(event) => deal(Number(event.currentTarget.value) - 1)}>
+              {PUZZLES.map(({ size: width, pairs: puzzlePairs }, position) => (
+                <option key={`${width}:${puzzlePairs[0].a}:${puzzlePairs[0].b}`} value={position + 1}>
+                  {position + 1} ({width}×{width})
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button variant="quiet" size="sm" iconLeft="redo" onClick={() => deal(index)}>
             Clear the paths
           </Button>
-        </aside>
-      </div>
-      {complete ? (
-        <div className="pb-win" role="dialog" aria-modal="true" aria-labelledby="pb-flow-win">
-          <div className="pb-win__card">
-            <h2 id="pb-flow-win" className="pb-win__title">
-              Every path found its friend
-            </h2>
-            <p className="pb-win__sub">The colours filled the garden without crossing.</p>
-            <div className="pb-win__actions">
-              <Button
-                variant="primary"
-                size="md"
-                iconLeft="play"
-                onClick={() => deal((index + 1) % PUZZLES.length)}
-              >
-                Next path
-              </Button>
-              {onExit ? (
-                <Button variant="secondary" size="md" iconLeft="arrowLeft" onClick={onExit}>
-                  Back to the garden
-                </Button>
-              ) : null}
-            </div>
-          </div>
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

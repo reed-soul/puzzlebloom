@@ -1,5 +1,5 @@
 import { type BloomState, JAR, TIERS } from '@puzzlebloom/bloom-engine';
-import { Button } from '@puzzlebloom/ui';
+import { Button, Icon } from '@puzzlebloom/ui';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { BloomCanvas, useHtmlInCanvasProbe } from './BloomCanvas';
 import { MergeJuice } from './MergeJuice';
@@ -84,19 +84,49 @@ function BloomDOM({
 
 function jarHint(state: BloomState) {
   if (state.over) return '';
-  if (state.score === 0) {
+  if (state.bestTier === 0) {
     if (state.blooms.length === 0) return 'Tap the jar to drop an ant.';
-    if (state.blooms.length === 1) return 'Drop the next ant in the same spot.';
+    if (state.blooms.length === 1) return 'Drop an ant in the same spot.';
+    return 'Match two ants to make a bunny.';
   }
-  if (state.blooms.length === 1 && state.bestTier === 1) return 'Two ants made a bunny!';
+  if (state.bestTier === 1) return 'A bunny! Match two bunnies.';
+  if (state.bestTier === 2) return 'A sprout! What grows next?';
+  if (state.bestTier === TIERS.length - 1) return 'You grew a crown!';
   return 'Let matching friends touch.';
+}
+
+function MergeRecipe({ tier }: { tier: number }) {
+  const friend = TIERS[tier].name;
+  const result = TIERS[tier + 1]?.name;
+  return (
+    <div
+      className="pb-bloom__recipe"
+      role="img"
+      aria-label={result ? `${friend} and ${friend} make a ${result}` : 'Crown grown'}
+    >
+      <img src={`/art/bloom/creature-${friend}.png`} alt="" draggable={false} />
+      {result && (
+        <>
+          <span>+</span>
+          <img src={`/art/bloom/creature-${friend}.png`} alt="" draggable={false} />
+          <Icon name="arrowRight" size={24} />
+          <img
+            className="pb-bloom__recipe-result"
+            src={`/art/bloom/creature-${result}.png`}
+            alt=""
+            draggable={false}
+          />
+        </>
+      )}
+    </div>
+  );
 }
 
 export function BloomGame({ onExit }: Props) {
   const { state, aim, drop, restart, combo, celebration, pops } = useBloom();
   const stageRef = useRef<HTMLDivElement>(null);
   const dropButton = useRef<HTMLButtonElement>(null);
-  const firstAnt = state.score === 0 && state.blooms.length === 1 ? state.blooms[0] : undefined;
+  const firstAnt = state.bestTier === 0 && state.blooms.length === 1 ? state.blooms[0] : undefined;
   // One probe, two consumers: the canvas layer mounts only when the API is
   // there, and the DOM layer hides only then too — never both, never neither.
   const canvasPath = useHtmlInCanvasProbe();
@@ -143,29 +173,22 @@ export function BloomGame({ onExit }: Props) {
       <GameHeading />
       <header className="pb-play__bar">
         {onExit ? (
-          <Button variant="ghost" size="sm" iconLeft="arrowLeft" onClick={onExit}>
+          <Button variant="secondary" size="sm" iconLeft="arrowLeft" onClick={onExit}>
             Garden
           </Button>
         ) : null}
         <p className="pb-bloom__score" aria-live="off">
           Score <strong>{state.score}</strong>
         </p>
-        {state.score > 0 && <p className="pb-bloom__best">Best bloom: {TIERS[state.bestTier].name}</p>}
       </header>
 
-      <div
-        ref={stageRef}
-        className="pb-bloom__stage"
-        style={
-          {
-            // Length ÷ length = a number, the only division CSS allows inside
-            // min() here; length ÷ number is invalid and the whole expression
-            // collapses (this is exactly the bug that shipped the stage at
-            // 6×3px). Cap at 1 so desktops keep the natural size.
-            '--pb-bloom-scale': 'min(100vw / 340px, 82vh / 440px, 1)',
-          } as CSSProperties
-        }
-      >
+      <div ref={stageRef} className="pb-bloom__stage">
+        <div className="pb-bloom__goal">
+          <MergeRecipe tier={state.bestTier} />
+          <p id="bloom-hint" className="pb-bloom__hint" role="status">
+            {jarHint(state)}
+          </p>
+        </div>
         <button
           ref={dropButton}
           type="button"
@@ -193,6 +216,16 @@ export function BloomGame({ onExit }: Props) {
         <div className="pb-bloom__dom-stage" hidden={canvasPath}>
           <BloomDOM state={state} poppedId={poppedId} />
         </div>
+        {state.blooms.length === 0 && (
+          <svg
+            className="pb-bloom__drop-cue"
+            viewBox={`0 0 ${JAR.width} ${JAR.height}`}
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M0 110v15m-5-5 5 5 5-5" transform={`translate(${state.pending.x} 0)`} />
+          </svg>
+        )}
         {firstAnt && (
           <svg
             className="pb-bloom__guide"
@@ -277,14 +310,9 @@ export function BloomGame({ onExit }: Props) {
         ) : null}
       </div>
 
-      <div className="pb-bloom__instructions">
-        <p id="bloom-hint" className="pb-bloom__hint" role="status">
-          {jarHint(state)}
-        </p>
-        <p id="bloom-keys" className="pb-bloom__keys">
-          Move to aim, release to drop. Arrow keys aim, Space drops.
-        </p>
-      </div>
+      <p id="bloom-keys" className="pb-bloom__keys">
+        Move to aim, release to drop. Arrow keys aim, Space drops.
+      </p>
     </div>
   );
 }

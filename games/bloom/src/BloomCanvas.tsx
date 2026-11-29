@@ -132,8 +132,8 @@ export function BloomCanvas({ state }: Props) {
           key={tier.name}
           ref={(node) => {
             tierRefs.current[index] = node;
+            if (node) node.setAttribute('drawable', '');
           }}
-          drawable
           className={`pb-bloom__tier pb-bloom__tier--${index}`}
         >
           <img src={`/art/bloom/creature-${tier.name}.png`} alt="" draggable={false} />

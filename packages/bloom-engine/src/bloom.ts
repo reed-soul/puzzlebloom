@@ -78,6 +78,7 @@ export const TIERS = [
 ] as const;
 
 export const TIER_COUNT = TIERS.length;
+const OPENING_QUEUE = [0, 0, 1] as const;
 
 /**
  * The jar, in two rectangles.
@@ -282,8 +283,8 @@ export function createBloom(): BloomState {
   const state: BloomState = {
     blooms: [],
     merges: [],
-    pending: { tier: 0, x: (JAR.mouth.left + JAR.mouth.right) / 2, y: DROP_Y },
-    nextTier: 0,
+    pending: { tier: OPENING_QUEUE[0], x: (JAR.mouth.left + JAR.mouth.right) / 2, y: DROP_Y },
+    nextTier: OPENING_QUEUE[1],
     score: 0,
     bestTier: 0,
     over: false,
@@ -345,7 +346,7 @@ export function drop(state: BloomState, rand: () => number = Math.random): Bloom
       x: clampToMouth(state.nextTier, state.pending.x),
       y: DROP_Y,
     },
-    nextTier: randomTier(rand),
+    nextTier: state.blooms.length === 0 ? OPENING_QUEUE[2] : randomTier(rand),
     seq: state.seq + 1,
   };
 }

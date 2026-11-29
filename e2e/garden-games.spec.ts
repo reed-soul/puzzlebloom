@@ -17,7 +17,7 @@ const NEW_GAMES = [
   { path: '/play/word-search/', heading: 'Word Meadow for kids', board: 'Letter meadow, 8 by 8' },
   { path: '/play/lights-out/', heading: 'Firefly Lights for kids', board: 'Fireflies, 5 by 5' },
   { path: '/play/peg/', heading: 'Peg Pond for kids', board: 'Lily pad pond, English board' },
-  { path: '/play/flow/', heading: 'Flow Paths for kids', board: 'Colour paths, 5 by 5' },
+  { path: '/play/flow/', heading: 'Flow Paths for kids', board: 'Colour paths, 3 by 3' },
   { path: '/play/tic-tac/', heading: 'Tri-marks for kids', board: 'Tri-marks, three by three' },
   { path: '/play/bloom-guess/', heading: 'Bloom Guess for kids', board: 'Letters' },
   { path: '/play/reversi/', heading: 'Lily Pads for kids', board: 'Lily pad pond, eight by eight' },

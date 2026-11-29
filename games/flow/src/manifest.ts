@@ -3,9 +3,9 @@ import type { GameManifest } from '@puzzlebloom/game-sudoku/manifest';
 export const flowManifest: GameManifest = {
   id: 'flow',
   title: 'Flow Paths',
-  tagline: 'Join matching colours. Paths must not cross.',
+  tagline: 'Join matching shapes without crossing paths.',
   blurb:
-    'Each colour has two ends. Draw a path from one to the other, filling the garden without crossing. Drag with a finger; lift to stop. Four little puzzles, grown as colour paths.',
+    'Connect two leaves, then find room for more paths. Drag or tap matching shapes to join them. Six puzzles grow from one simple path to filling a whole garden without crossing.',
   route: '/play/flow',
   skills: ['Planning', 'Spatial reasoning'],
   ageRange: '6–9',

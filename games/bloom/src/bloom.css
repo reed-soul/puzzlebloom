@@ -13,30 +13,31 @@
  */
 
 .pb-bloom {
+  /* Length ÷ length stays a number; length ÷ number is invalid and collapses
+     the whole min() — that is how this stage once shipped at 6×3px. Chrome
+     below the jar is the nav, the score bar, and padding; the recipe lives
+     in the painted sky so it does not steal the floor from a short phone. */
+  --pb-bloom-scale: min(100vw / 340px, (100dvh - var(--pb-nav-h) - 5.75rem) / 440px, 1);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
-  padding: 16px clamp(12px, 4vw, 32px) 32px;
+  padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px));
 }
 
 .pb-bloom .pb-play__bar {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  width: min(100%, 340px);
+  width: min(calc(100% - 1.5rem), 340px);
   margin: 0;
-}
-
-.pb-bloom__score,
-.pb-bloom__best {
-  margin: 0;
-  font-size: var(--pb-fs-sm);
-  color: var(--pb-ink-soft);
 }
 
 .pb-bloom__score {
+  margin: 0;
   margin-inline-start: auto;
+  font-size: var(--pb-fs-sm);
+  color: var(--pb-ink);
 }
 
 .pb-bloom__score strong {
@@ -140,7 +141,8 @@
   opacity: 0.75;
 }
 
-.pb-bloom__guide {
+.pb-bloom__guide,
+.pb-bloom__drop-cue {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -151,22 +153,66 @@
   pointer-events: none;
 }
 
-.pb-bloom__instructions {
+.pb-bloom__drop-cue {
+  stroke: #1d5941;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pb-bloom__goal {
+  position: absolute;
+  z-index: 4;
+  top: 8px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: min(92%, 17.5rem);
+  padding: 6px 10px 7px;
+  border: 1.5px solid var(--pb-line);
+  border-radius: var(--pb-r-md);
+  background: color-mix(in oklab, var(--pb-surface) 92%, transparent);
+  box-shadow: var(--pb-lift-1);
   text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.pb-bloom__recipe {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pb-brand);
+  font-size: var(--pb-fs-lg);
+  font-weight: 800;
+  line-height: 1;
+  user-select: none;
+}
+
+.pb-bloom__recipe img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.pb-bloom__recipe .pb-bloom__recipe-result {
+  width: 36px;
+  height: 36px;
 }
 
 .pb-bloom__hint {
   margin: 0;
   font-family: var(--pb-font-display);
-  font-size: var(--pb-fs-xl);
+  font-size: var(--pb-fs-md);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .pb-bloom__keys {
   margin: 0;
   font-size: var(--pb-fs-sm);
-  color: var(--pb-ink-soft);
+  color: color-mix(in oklab, var(--pb-ink) 82%, var(--pb-bg));
+  text-align: center;
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -243,6 +289,24 @@
     transform: translateX(-50%) scale(1);
     opacity: 1;
   }
+}
+
+.pb-bloom__combo {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  z-index: 4;
+  margin: 0;
+  padding: 0.2rem 0.7rem;
+  border: 2px solid var(--pb-line);
+  border-radius: var(--pb-r-pill);
+  background: var(--pb-surface);
+  color: var(--pb-ink);
+  font-family: var(--pb-font-display);
+  font-weight: 800;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: pb-combo-in 0.28s var(--pb-ease-out);
 }
 
 .pb-bloom__celebrate {

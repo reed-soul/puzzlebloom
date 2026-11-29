@@ -52,11 +52,6 @@ export function useBloom() {
     const roll = Math.random();
     setState((current) => engineDrop(current, () => roll));
   }, []);
-  const restart = useCallback(() => {
-    setState(createBloom());
-    setCombo({ count: 0, until: 0 });
-    setCelebration(null);
-  }, []);
 
   // ── Score pops: each merge's points float up where it happened, game-feel
   // style (number pop is one of the 5–8 stacked responses). Kept as derived
@@ -117,6 +112,15 @@ export function useBloom() {
     const clear = setTimeout(() => setCelebration(null), CELEBRATION_MS);
     return () => clearTimeout(clear);
   }, [celebration]);
+
+  const restart = useCallback(() => {
+    popsSeen.current.clear();
+    celebrated.current.clear();
+    setPops([]);
+    setCombo({ count: 0, until: 0 });
+    setCelebration(null);
+    setState(createBloom());
+  }, []);
 
   return { state, aim, drop, restart, combo, celebration, pops } as const;
 }
