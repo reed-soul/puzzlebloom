@@ -21,6 +21,8 @@ test.describe('bloom drop', () => {
     await expect(page.locator('.pb-bloom__stage')).toBeVisible();
     await expect(page.getByText('Score')).toBeVisible();
     await expect(page.locator('.pb-bloom__over')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Drop into the jar' })).toBeEnabled();
+    await expect(page.getByRole('status')).toHaveText('Tap the jar to drop an ant.');
 
     // Geometry, not just existence: this game shipped once with a stage that
     // rendered at 6×3px because an invalid CSS division collapsed the scale
@@ -36,7 +38,7 @@ test.describe('bloom drop', () => {
     expect(problems).toEqual([]);
   });
 
-  test('a pointer drop lands a bloom in the jar', async ({ page }) => {
+  test('a drag released outside the jar still drops just one ant', async ({ page }) => {
     const problems = trackProblems(page);
     await page.goto('/play/bloom/');
 
@@ -49,10 +51,12 @@ test.describe('bloom drop', () => {
     const y = box!.y + 40;
     await page.mouse.move(cx, y);
     await page.mouse.down();
+    await page.mouse.move(box!.x - 4, y);
     await page.mouse.up();
-    await page.waitForTimeout(1200);
-
-    await expect(page.locator('.pb-bloom__over')).toHaveCount(0);
+    await expect(page.getByRole('status')).toHaveText('Drop the next ant in the same spot.');
+    const guide = page.locator('.pb-bloom__guide');
+    await expect(guide).toBeVisible();
+    expect(Number(await guide.locator('line').getAttribute('x1'))).toBeLessThan(140);
     expect(problems).toEqual([]);
   });
 
@@ -84,41 +88,53 @@ test.describe('bloom drop', () => {
     expect(problems).toEqual([]);
   });
 
-  test('keyboard can aim and drop (arrows and space)', async ({ page }) => {
+  test('keyboard can aim and drop (arrows and space)', async ({ page, browserName }) => {
     const problems = trackProblems(page);
     await page.goto('/play/bloom/');
 
+    const exit = page.getByRole('button', { name: 'Garden' });
+    const jar = page.getByRole('button', { name: 'Drop into the jar' });
+    await exit.focus();
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    await expect(jar).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Space');
-    await page.waitForTimeout(1200);
-
-    await expect(page.locator('.pb-bloom__over')).toHaveCount(0);
-    // The hint names the controls; a keyboard player needs to read it.
+    await expect(page.getByRole('status')).toHaveText('Drop the next ant in the same spot.');
+    expect(Number(await page.locator('.pb-bloom__guide line').getAttribute('x1'))).toBeLessThan(150);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toHaveText('Two ants made a bunny!');
     await expect(page.getByText(/Move to aim/)).toBeVisible();
+    await exit.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/$/);
     expect(problems).toEqual([]);
   });
 
-  test('merging scores: two same-tier drops in one place grow the score', async ({ page }) => {
+  test('the first two drops make the bunny shown on the garden door', async ({ page }, testInfo) => {
     const problems = trackProblems(page);
-    await page.goto('/play/bloom/');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const door = page.locator('.pb-start').first();
+    const coverBunny = door.locator('img.pb-cover__bunny');
+    await expect(coverBunny).toBeVisible();
+    const resultArt = await coverBunny.getAttribute('src');
+    expect(resultArt).toBe('/art/bloom/creature-bunny.png');
+    await door.click();
 
-    const readScore = async () =>
-      Number((await page.locator('.pb-bloom__score strong').textContent()) ?? '0');
-
-    // Drop twice in the centre. The queue is random but the first two drops
-    // may differ; keep dropping until either the score moves (a merge) or ten
-    // drops pass — with five tiers and centre-stacking, ten is far beyond
-    // what a merge needs.
-    let merged = false;
-    for (let i = 0; i < 10 && !merged; i++) {
-      const before = await readScore();
-      await page.keyboard.press('Space');
-      await page.waitForTimeout(1100);
-      const after = await readScore();
-      merged = after > before;
-    }
-    expect(merged).toBe(true);
+    const jar = page.getByRole('button', { name: 'Drop into the jar' });
+    const tap = () => (testInfo.project.use.hasTouch ? jar.tap() : jar.click());
+    await tap();
+    await expect(page.locator('.pb-bloom__guide')).toBeVisible();
+    await expect(page.locator('.pb-bloom__score strong')).toHaveText('0');
+    await tap();
+    await expect(page.getByRole('status')).toHaveText('Two ants made a bunny!');
+    await expect(page.locator('.pb-bloom__score strong')).toHaveText('6');
+    await expect(page.locator('.pb-bloom__guide')).toHaveCount(0);
+    const friend = page.locator('.pb-bloom__dom-stage .pb-bloom__tier:not(.pb-bloom__tier--pending) img');
+    await expect(friend).toHaveAttribute('src', resultArt!);
+    await tap();
+    await expect(page.getByRole('status')).toHaveText('Let matching friends touch.');
     expect(problems).toEqual([]);
   });
 
@@ -145,9 +161,11 @@ test.describe('bloom drop', () => {
     await expect(canvas).toHaveAttribute('content', 'drawable');
     await expect(page.locator('.pb-bloom__dom-stage')).toBeHidden();
 
-    await page.keyboard.press('Space');
-    await page.waitForTimeout(1200);
-    await expect(page.locator('.pb-bloom__over')).toHaveCount(0);
+    const jar = page.getByRole('button', { name: 'Drop into the jar' });
+    await jar.press('Space');
+    await expect(page.locator('.pb-bloom__guide')).toBeVisible();
+    await jar.press('Space');
+    await expect(page.getByRole('status')).toHaveText('Two ants made a bunny!');
     expect(problems).toEqual([]);
     await browser.close();
   });

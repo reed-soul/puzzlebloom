@@ -130,7 +130,7 @@ export const DROPPABLE_MAX_TIER = 4;
  * clock. Same inputs, same tick, same world — the property the tests lean on.
  */
 export function step(state: BloomState): BloomState {
-  if (state.over) return state;
+  if (state.over || state.blooms.length === 0) return state;
 
   let blooms = state.blooms.map((b) => ({ ...b }));
 
@@ -278,13 +278,12 @@ export function step(state: BloomState): BloomState {
   };
 }
 
-/** A fresh run. The first two droppable tiers are seeded into the queue. */
-export function createBloom(seed: () => number = Math.random): BloomState {
+export function createBloom(): BloomState {
   const state: BloomState = {
     blooms: [],
     merges: [],
     pending: { tier: 0, x: (JAR.mouth.left + JAR.mouth.right) / 2, y: DROP_Y },
-    nextTier: randomTier(seed),
+    nextTier: 0,
     score: 0,
     bestTier: 0,
     over: false,

@@ -22,32 +22,24 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  */
 export function useBloom() {
   const [state, setState] = useState<BloomState>(() => createBloom());
-  const ref = useRef(state);
-  ref.current = state;
 
   // The loop. Ticks the engine, then publishes. Pauses when the tab hides —
   // not for battery niceness but because a physics world that ran while
   // away would be a different garden than the one the player left.
   useEffect(() => {
     let frame = 0;
-    let running = true;
-    const onVisibility = () => {
-      if (document.hidden) {
-        running = false;
-      } else if (!running) {
-        running = true;
-        loop();
-      }
-    };
     const tick = () => {
-      const next = step(ref.current);
-      if (next !== ref.current) setState(next);
+      setState(step);
       frame = requestAnimationFrame(loop);
     };
     const loop = () => {
       frame = requestAnimationFrame(tick);
     };
-    loop();
+    const onVisibility = () => {
+      cancelAnimationFrame(frame);
+      if (!document.hidden) loop();
+    };
+    onVisibility();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelAnimationFrame(frame);
@@ -56,7 +48,10 @@ export function useBloom() {
   }, []);
 
   const aim = useCallback((x: number) => setState((s) => engineAim(s, x)), []);
-  const drop = useCallback(() => setState((s) => engineDrop(s)), []);
+  const drop = useCallback(() => {
+    const roll = Math.random();
+    setState((current) => engineDrop(current, () => roll));
+  }, []);
   const restart = useCallback(() => {
     setState(createBloom());
     setCombo({ count: 0, until: 0 });
@@ -122,24 +117,6 @@ export function useBloom() {
     const clear = setTimeout(() => setCelebration(null), CELEBRATION_MS);
     return () => clearTimeout(clear);
   }, [celebration]);
-
-  // Keyboard parity with the pointer: left/right aim in steps, space drops.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      if (event.key === 'ArrowLeft') {
-        setState((s) => engineAim(s, s.pending.x - 14));
-      } else if (event.key === 'ArrowRight') {
-        setState((s) => engineAim(s, s.pending.x + 14));
-      } else if (event.key === ' ' || event.key === 'Enter') {
-        event.preventDefault();
-        setState((s) => engineDrop(s));
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   return { state, aim, drop, restart, combo, celebration, pops } as const;
 }

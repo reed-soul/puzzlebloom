@@ -20,11 +20,23 @@
   padding: 16px clamp(12px, 4vw, 32px) 32px;
 }
 
+.pb-bloom .pb-play__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(100%, 340px);
+  margin: 0;
+}
+
 .pb-bloom__score,
 .pb-bloom__best {
   margin: 0;
   font-size: var(--pb-fs-sm);
   color: var(--pb-ink-soft);
+}
+
+.pb-bloom__score {
+  margin-inline-start: auto;
 }
 
 .pb-bloom__score strong {
@@ -51,6 +63,22 @@
 
 .pb-bloom__stage:active {
   cursor: grabbing;
+}
+
+.pb-bloom__drop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: inherit;
+}
+
+.pb-bloom__drop:focus-visible {
+  outline-offset: -3px;
 }
 
 /* The rim line the overflow rule measures against. It sits on the painted
@@ -112,13 +140,39 @@
   opacity: 0.75;
 }
 
-/* The glyph face and tier colour washes are retired; the generated
-   creature family replaced them. */
+.pb-bloom__guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--pb-brand);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.pb-bloom__instructions {
+  text-align: center;
+}
+
 .pb-bloom__hint {
   margin: 0;
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-xl);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.pb-bloom__keys {
+  margin: 0;
   font-size: var(--pb-fs-sm);
-  color: var(--pb-ink-faint, var(--pb-ink-soft));
-  text-align: center;
+  color: var(--pb-ink-soft);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .pb-bloom:not(:has(.pb-bloom__drop:focus-visible)) .pb-bloom__keys {
+    display: none;
+  }
 }
 
 .pb-bloom__over {

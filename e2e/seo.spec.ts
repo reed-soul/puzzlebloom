@@ -16,7 +16,7 @@ const ROUTES = [
     path: '/',
     title: 'PuzzleBloom — calm puzzle games for kids, no ads, no accounts',
     canonical: 'https://puzzlebloom.taoliapp.com/',
-    heading: 'Twenty games. No ads. Play now.',
+    heading: 'Pick a puzzle.',
   },
   {
     path: '/play/sudoku/',

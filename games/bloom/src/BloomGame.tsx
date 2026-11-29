@@ -1,4 +1,5 @@
-import { JAR, TIERS } from '@puzzlebloom/bloom-engine';
+import { type BloomState, JAR, TIERS } from '@puzzlebloom/bloom-engine';
+import { Button } from '@puzzlebloom/ui';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { BloomCanvas, useHtmlInCanvasProbe } from './BloomCanvas';
 import { MergeJuice } from './MergeJuice';
@@ -81,9 +82,21 @@ function BloomDOM({
   );
 }
 
+function jarHint(state: BloomState) {
+  if (state.over) return '';
+  if (state.score === 0) {
+    if (state.blooms.length === 0) return 'Tap the jar to drop an ant.';
+    if (state.blooms.length === 1) return 'Drop the next ant in the same spot.';
+  }
+  if (state.blooms.length === 1 && state.bestTier === 1) return 'Two ants made a bunny!';
+  return 'Let matching friends touch.';
+}
+
 export function BloomGame({ onExit }: Props) {
   const { state, aim, drop, restart, combo, celebration, pops } = useBloom();
   const stageRef = useRef<HTMLDivElement>(null);
+  const dropButton = useRef<HTMLButtonElement>(null);
+  const firstAnt = state.score === 0 && state.blooms.length === 1 ? state.blooms[0] : undefined;
   // One probe, two consumers: the canvas layer mounts only when the API is
   // there, and the DOM layer hides only then too — never both, never neither.
   const canvasPath = useHtmlInCanvasProbe();
@@ -120,42 +133,24 @@ export function BloomGame({ onExit }: Props) {
     return () => window.removeEventListener('pointermove', onMove);
   }, [aim]);
 
-  const pointerX = (event: React.PointerEvent) => {
-    const rect = stageRef.current?.getBoundingClientRect();
-    if (!rect) return 0;
+  const pointerX = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
     return ((event.clientX - rect.left) / rect.width) * JAR.width;
   };
-
-  // A press that began on the jar must drop even if the release happens
-  // outside it — desktop players drag past the jar's edge constantly. The
-  // engine clamps the aim, so an outside release still drops at the wall.
-  const pressedRef = useRef(false);
-  useEffect(() => {
-    const onUp = (event: PointerEvent) => {
-      if (!pressedRef.current) return;
-      pressedRef.current = false;
-      const rect = stageRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      aim(((event.clientX - rect.left) / rect.width) * JAR.width);
-      drop();
-    };
-    window.addEventListener('pointerup', onUp);
-    return () => window.removeEventListener('pointerup', onUp);
-  }, [aim, drop]);
 
   return (
     <div className={`pb-play pb-bloom${state.over ? ' is-over' : ''}`}>
       <GameHeading />
       <header className="pb-play__bar">
         {onExit ? (
-          <button type="button" className="pb-back" onClick={onExit}>
-            ← Garden
-          </button>
+          <Button variant="ghost" size="sm" iconLeft="arrowLeft" onClick={onExit}>
+            Garden
+          </Button>
         ) : null}
         <p className="pb-bloom__score" aria-live="off">
           Score <strong>{state.score}</strong>
         </p>
-        <p className="pb-bloom__best">Best bloom: {TIERS[state.bestTier].name}</p>
+        {state.score > 0 && <p className="pb-bloom__best">Best bloom: {TIERS[state.bestTier].name}</p>}
       </header>
 
       <div
@@ -170,17 +165,52 @@ export function BloomGame({ onExit }: Props) {
             '--pb-bloom-scale': 'min(100vw / 340px, 82vh / 440px, 1)',
           } as CSSProperties
         }
-        onPointerDown={(e) => {
-          pressedRef.current = true;
-          aim(pointerX(e));
-        }}
-        role="application"
-        aria-label="Drop blooms: move to aim, release to drop. Arrow keys aim, space drops."
       >
+        <button
+          ref={dropButton}
+          type="button"
+          className="pb-bloom__drop"
+          aria-label="Drop into the jar"
+          aria-describedby="bloom-hint bloom-keys"
+          disabled={state.over}
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            aim(pointerX(event));
+          }}
+          onPointerUp={(event) => {
+            if (event.isPrimary && event.button === 0) aim(pointerX(event));
+          }}
+          onKeyDown={(event) => {
+            const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+            if (!direction) return;
+            event.preventDefault();
+            aim(state.pending.x + direction * 14);
+          }}
+          onClick={drop}
+        />
         <BloomCanvas state={state} />
         <div className="pb-bloom__dom-stage" hidden={canvasPath}>
           <BloomDOM state={state} poppedId={poppedId} />
         </div>
+        {firstAnt && (
+          <svg
+            className="pb-bloom__guide"
+            viewBox={`0 0 ${JAR.width} ${JAR.height}`}
+            aria-hidden="true"
+            focusable="false"
+          >
+            <line
+              x1={firstAnt.x}
+              x2={firstAnt.x}
+              y1={JAR.inside.top}
+              y2={JAR.inside.bottom - TIERS[0].radius * 2}
+              strokeDasharray="1 7"
+              strokeLinecap="round"
+            />
+            <ellipse cx={firstAnt.x} cy={JAR.inside.bottom} rx={TIERS[0].radius} ry={3} />
+          </svg>
+        )}
         <MergeJuice merges={state.merges} />
 
         {/* Score pops: each merge's points float up where it happened. */}
@@ -226,7 +256,14 @@ export function BloomGame({ onExit }: Props) {
               </p>
               <p className="pb-bloom__over-note">Every garden ends. Another one is a tap away.</p>
               <div className="pb-bloom__over-actions">
-                <button type="button" className="pb-btn pb-btn--loud" onClick={restart}>
+                <button
+                  type="button"
+                  className="pb-btn pb-btn--loud"
+                  onClick={() => {
+                    restart();
+                    requestAnimationFrame(() => dropButton.current?.focus());
+                  }}
+                >
                   A new jar
                 </button>
                 {onExit ? (
@@ -240,7 +277,14 @@ export function BloomGame({ onExit }: Props) {
         ) : null}
       </div>
 
-      <p className="pb-bloom__hint">Move to aim · release to drop · two of a kind grow into one</p>
+      <div className="pb-bloom__instructions">
+        <p id="bloom-hint" className="pb-bloom__hint" role="status">
+          {jarHint(state)}
+        </p>
+        <p id="bloom-keys" className="pb-bloom__keys">
+          Move to aim, release to drop. Arrow keys aim, Space drops.
+        </p>
+      </div>
     </div>
   );
 }

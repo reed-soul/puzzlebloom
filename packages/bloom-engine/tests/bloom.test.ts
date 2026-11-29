@@ -20,8 +20,13 @@ const seededRandom = (seed: number) => {
 };
 
 describe('the jar', () => {
+  it('leaves the empty jar alone until the player drops something', () => {
+    const empty = createBloom();
+    expect(step(empty)).toBe(empty);
+  });
+
   it('keeps every bloom inside the walls, however many drop', () => {
-    let state = createBloom(seededRandom(7));
+    let state = createBloom();
     for (let i = 0; i < 60; i++) {
       state = aim(state, (i % 2 === 0 ? 1 : -1) * 500); // throw at the walls
       state = drop(state, seededRandom(i + 1));
@@ -40,7 +45,7 @@ describe('the jar', () => {
   it('a drop aimed at the far left lands on the glass, not on the flowers', () => {
     // The bug a 13-year-old reviewer found in three minutes: the walls were
     // the stage, so an edge drop settled on the painted garden around the jar.
-    let state = createBloom(() => 0);
+    let state = createBloom();
     state = aim(state, -999);
     state = drop(state, () => 0);
     state = settle(state);
@@ -52,7 +57,7 @@ describe('the jar', () => {
   });
 
   it('a drop passing the rim does not count as a full jar', () => {
-    let state = createBloom(() => 0);
+    let state = createBloom();
     state = aim(state, JAR.mouth.left);
     state = drop(state, () => 0);
     for (let i = 0; i < 60; i++) state = step(state);
@@ -61,7 +66,7 @@ describe('the jar', () => {
 
   it('ends the run when something rests above the rim, not when it bounces', () => {
     // Stack until overflow: no waiting on luck, just drop in one place.
-    let state = createBloom(() => 0); // always tier 0
+    let state = createBloom();
     state = aim(state, JAR.width / 2);
     let ticks = 0;
     while (!state.over && ticks < 100000) {
@@ -77,25 +82,34 @@ describe('the jar', () => {
 });
 
 describe('merging', () => {
-  it('turns two touching equals into one of the next tier, scoring it', () => {
-    let state = createBloom(() => 0);
-    state = aim(state, JAR.width / 2);
-    state = drop(state, () => 0);
-    state = settle(state);
-    const before = state.blooms.length;
-    const scoreBefore = state.score;
+  it.each([
+    [JAR.width / 2, 0, 0],
+    [JAR.width / 2, 20, 120],
+    [JAR.mouth.left, 0, 120],
+  ])('the opening pair grows a bunny at x=%i, offset=%i, after %i ticks', (firstX, offset, delay) => {
+    const firstDrop = drop(aim(createBloom(), firstX), () => 0.99);
+    const first = settle(firstDrop, delay);
+    expect(first.score).toBe(0);
+    expect(TIERS[first.pending.tier].name).toBe('ant');
+    const secondDrop = drop(aim(first, firstX + offset), () => 0.4);
+    const second = settle(secondDrop, 180);
+    expect(second.blooms.map((creature) => TIERS[creature.tier].name)).toEqual(['bunny']);
+    expect(second.score).toBe(6);
+    expect(second.pending.tier).toBe(4);
+    expect(second.nextTier).toBe(1);
+  });
 
-    state = drop(state, () => 0); // same tier, same place
-    state = settle(state);
-
-    expect(state.blooms.length).toBeLessThan(before + 1); // merged, not stacked
-    expect(state.score).toBeGreaterThan(scoreBefore);
-    expect(state.bestTier).toBeGreaterThanOrEqual(1);
+  it('does not award a bunny when the two opening ants land apart', () => {
+    const first = drop(aim(createBloom(), JAR.mouth.left), () => 0.99);
+    const secondDrop = drop(aim(first, JAR.mouth.right), () => 0.99);
+    const second = settle(secondDrop, 180);
+    expect(second.blooms.map((creature) => creature.tier)).toEqual([0, 0]);
+    expect(second.score).toBe(0);
   });
 
   it('never creates a tier above the ninth', () => {
     // Force high tiers: drop only tier-4 (queue rigged), many, same spot.
-    let state = createBloom(seededRandom(3));
+    let state = createBloom();
     for (let i = 0; i < 80; i++) {
       state = aim(state, JAR.width / 2 + (i % 5) * 4);
       state = drop(state, () => 0.999); // queue tier 4
@@ -111,7 +125,7 @@ describe('merging', () => {
     // Built by hand, not by drops: the queue decides the *next* drop, so
     // rigging the queue rigging nothing here. Two blooms, different tiers,
     // placed exactly in contact.
-    let state = createBloom(() => 0);
+    let state = createBloom();
     const r0 = TIERS[0].radius;
     const r2 = TIERS[2].radius;
     state = {
@@ -136,7 +150,7 @@ describe('the queue', () => {
   });
 
   it('aims within the painted mouth whatever the pointer asks', () => {
-    let state = createBloom(() => 0);
+    let state = createBloom();
     state = aim(state, -999);
     expect(state.pending.x).toBeGreaterThanOrEqual(JAR.mouth.left + TIERS[state.pending.tier].radius);
     state = aim(state, 9999);
@@ -144,7 +158,7 @@ describe('the queue', () => {
   });
 
   it('re-clamps the next preview when the queue offers a wider tier', () => {
-    let state = createBloom(() => 0);
+    let state = createBloom();
     state = aim(state, JAR.mouth.left);
     state = { ...state, nextTier: 4 };
     state = drop(state, () => 0);
@@ -157,7 +171,7 @@ describe('the queue', () => {
 describe('determinism', () => {
   it('the same seed and the same drops grow the same garden', () => {
     const play = (n: number) => {
-      let state = createBloom(seededRandom(42));
+      let state = createBloom();
       for (let i = 0; i < n; i++) {
         state = aim(state, JAR.width / 2 + Math.sin(i * 0.7) * 100);
         state = drop(state, seededRandom(i + 42));
@@ -175,7 +189,7 @@ describe('determinism', () => {
   });
 
   it('a tick is pure: stepping twice from one state gives two equal worlds', () => {
-    let state = createBloom(seededRandom(5));
+    let state = createBloom();
     state = drop(state, seededRandom(6));
     state = step(state);
     const left = step(state);

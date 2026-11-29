@@ -6,29 +6,21 @@ test.describe('the garden', () => {
     const problems = trackProblems(page);
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Twenty games. No ads. Play now.');
-
-    // The first screen is a shelf, not a brochure: three pressable things, in
-    // the order a person should meet them. Bloom Drop is first because it is
-    // the one that answers within a second.
+    await expect(page.getByRole('heading', { level: 1, name: 'Pick a puzzle.', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Start here', exact: true })).toBeVisible();
     const doors = page.locator('.pb-start');
     await expect(doors).toHaveCount(3);
     const doorHrefs = await doors.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
     expect(doorHrefs).toEqual(['/play/bloom/', '/play/memory-garden/', '/play/balance/']);
-    expect(await doors.evaluateAll((nodes) => nodes.map((node) => node.tagName))).toEqual(['A', 'A', 'A']);
-    await expect(doors.first()).toContainText('Start here');
     await expect(doors.first()).toContainText('Play now');
     await expect(doors.first()).toContainText('Ages');
     await expect(doors.first()).toContainText(/Easy|Medium|Hard/);
 
-    // The rest of the garden keeps its doors, at a quieter weight. Sudoku is no
-    // longer the hero offer, but its card — and its board — is still pressable.
-    const others = page.locator('.pb-mini-card');
+    const others = page.locator('.pb-game-card--library');
     await expect(others.first()).toContainText('Ages');
     await expect(others.first()).toContainText(/Easy|Medium|Hard/);
     await expect(others).toHaveCount(17);
     const otherHrefs = await others.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
-    // The register's order, minus the three that already have a door above.
     expect(otherHrefs).toEqual([
       '/play/sudoku/',
       '/play/nonogram/',
@@ -49,13 +41,13 @@ test.describe('the garden', () => {
       '/play/jigsaw/',
     ]);
 
-    // Every game is a real link at one weight or the other, and nothing dead is
-    // left on the shelf. Both lists are counted rather than a single typed
-    // total, so a twenty-first game added to `GAMES` has to show up in one of them.
-    expect(doorHrefs.length + otherHrefs.length).toBe(20);
-    await expect(page.locator('.pb-door')).toHaveCount(20);
+    const gameLinks = page.locator('.pb-door');
+    await expect(gameLinks).toHaveCount(20);
+    await expect(page.locator('a.pb-door[href]')).toHaveCount(20);
+    await expect(gameLinks.getByText(/^Play(?: now)?$/)).toHaveCount(20);
+    await expect(gameLinks.locator('.pb-cover[aria-hidden="true"] .pb-cover__scene')).toHaveCount(20);
     await expect(page.locator('[aria-disabled]')).toHaveCount(0);
-    await expect(page.locator('.pb-others')).toContainText('20 games, all playable');
+    await expect(page.locator('.pb-others')).toContainText('17 more puzzles');
 
     expect(problems).toEqual([]);
   });
@@ -90,11 +82,71 @@ test.describe('the garden', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Bloom Drop');
   });
 
+  test('keyboard focus moves between games and opens the focused game', async ({ page, browserName }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const starters = page.locator('a.pb-start');
+    await starters.first().focus();
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+
+    const next = starters.nth(1);
+    await expect(next).toBeFocused();
+    await expect(next).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/play\/memory-garden\/?$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Memory Garden');
+  });
+
+  test('gameplay covers fill the shelf without horizontal scrolling', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      const library = page.locator('.pb-game-card--library');
+      await expect(library.locator('.pb-cover__scene')).toHaveCount(17);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+      const covers = await library.evaluateAll((cards) =>
+        cards.map((card) => {
+          const cover = card.querySelector('.pb-cover');
+          const scene = cover?.querySelector('.pb-cover__scene');
+          const bounds = cover?.getBoundingClientRect();
+          return {
+            route: card.getAttribute('href'),
+            cardWidth: card.getBoundingClientRect().width,
+            width: bounds?.width ?? 0,
+            height: bounds?.height ?? 0,
+            visible: Boolean(scene?.checkVisibility({ opacityProperty: true, visibilityProperty: true })),
+          };
+        }),
+      );
+      for (const cover of covers) {
+        const label = `${cover.route} at ${width}px`;
+        expect(cover.visible, label).toBe(true);
+        expect(cover.width, label).toBeGreaterThanOrEqual(width === 390 ? 138 : 240);
+        expect(cover.height, label).toBeGreaterThanOrEqual(width === 390 ? 80 : 130);
+        expect(cover.width / cover.cardWidth, label).toBeGreaterThan(0.97);
+      }
+    }
+  });
+
+  test('switching to Night Owl recolours the heading and game titles without a reload', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    const night = page.getByRole('button', { name: 'Night Owl' });
+    await night.click();
+    await expect(night).toHaveAttribute('aria-pressed', 'true');
+    const nightInk = 'rgb(232, 235, 245)';
+    await expect(page.getByRole('heading', { name: 'Pick a puzzle.' })).toHaveCSS('color', nightInk);
+    await expect(page.getByRole('heading', { name: 'Bloom Drop' })).toHaveCSS('color', nightInk);
+  });
+
   test('every route renders and none of them log anything', async ({ page }) => {
     const problems = trackProblems(page);
 
     for (const [path, heading] of [
-      ['/', 'Twenty games. No ads. Play now.'],
+      ['/', 'Pick a puzzle.'],
       ['/themes', 'Make it yours'],
       ['/parents', 'What this is, and what it refuses to be'],
     ] as const) {
