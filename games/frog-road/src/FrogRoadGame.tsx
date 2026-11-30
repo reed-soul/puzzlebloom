@@ -1,7 +1,17 @@
 import { turnSentence } from '@puzzlebloom/frog-road-engine';
 import { CreatureGlyph } from '@puzzlebloom/ui';
+import { useEffect, useState } from 'react';
 import { useFrogRoad } from './useFrogRoad';
 import './frog-road.css';
+
+const FIRST_TURN_MS = 4000;
+
+function openingLesson(rolled: boolean, firstTurn: boolean, celebrating: boolean): string {
+  if (celebrating && firstTurn) return 'The car moved!';
+  if (!firstTurn && !rolled) return 'Tap Roll.';
+  if (!firstTurn && rolled) return 'Tap Go.';
+  return 'Roll again.';
+}
 
 /**
  * The visible header is a back button, a dice pair and a turn counter, which is
@@ -64,8 +74,20 @@ function Aboard({ count }: { count: number }) {
 }
 
 export function FrogRoadGame({ onExit }: Props) {
-  const { state, rolled, lastSentence, ridingHigh, roll, confirm, restart } = useFrogRoad();
+  const { state, rolled, lastSentence, firstTurn, ridingHigh, roll, confirm, restart } =
+    useFrogRoad();
   const turn = Math.min(state.turn, state.totalTurns);
+  const [celebrating, setCelebrating] = useState(false);
+
+  useEffect(() => {
+    if (!firstTurn) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_TURN_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstTurn]);
 
   return (
     <div className="pb-play pb-road">
@@ -82,7 +104,19 @@ export function FrogRoadGame({ onExit }: Props) {
         <Aboard count={state.frogsAboard} />
       </header>
 
+      {state.finished ? null : (
+        <p className="pb-road__lesson" role="status">
+          {openingLesson(rolled !== null, firstTurn, celebrating)}
+        </p>
+      )}
+
       <Road state={state} />
+
+      {celebrating && firstTurn ? (
+        <div className="pb-road__celebrate" aria-hidden="true">
+          <p>The car moved!</p>
+        </div>
+      ) : null}
 
       <div className="pb-road__controls">
         {state.finished ? (
@@ -133,12 +167,17 @@ export function FrogRoadGame({ onExit }: Props) {
               </p>
             ) : null}
             <div className="pb-road__actions">
-              <button type="button" className="pb-btn pb-btn--loud" onClick={roll} disabled={rolled !== null}>
+              <button
+                type="button"
+                className={`pb-btn pb-btn--loud${!firstTurn && rolled === null ? ' is-next' : ''}`}
+                onClick={roll}
+                disabled={rolled !== null}
+              >
                 Roll
               </button>
               <button
                 type="button"
-                className="pb-btn pb-btn--secondary"
+                className={`pb-btn pb-btn--secondary${!firstTurn && rolled !== null ? ' is-next' : ''}`}
                 onClick={confirm}
                 disabled={rolled === null}
               >

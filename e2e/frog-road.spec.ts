@@ -15,6 +15,21 @@ import { trackProblems } from './helpers';
 const TURNS = 8;
 
 test.describe('frog road', () => {
+  test('the first roll then go lands a move in under 15 seconds', async ({ page }) => {
+    const problems = trackProblems(page);
+    await page.goto('/play/frog-road/');
+
+    const started = Date.now();
+    await expect(page.getByRole('status')).toContainText('Tap Roll.');
+    await page.getByRole('button', { name: 'Roll' }).click();
+    await expect(page.getByRole('status')).toContainText('Tap Go.');
+    await page.getByRole('button', { name: 'Go' }).click();
+    await expect(page.locator('.pb-road__celebrate')).toContainText('The car moved!');
+    await expect(page.getByRole('status')).toContainText('The car moved!');
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(problems).toEqual([]);
+  });
+
   test('loads with the road, the car and both dice controls', async ({ page }) => {
     const problems = trackProblems(page);
     await page.goto('/play/frog-road/');

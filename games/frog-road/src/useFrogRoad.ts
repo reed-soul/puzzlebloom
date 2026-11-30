@@ -33,6 +33,7 @@ export function useFrogRoad() {
 
   const [rolled, setRolled] = useState<{ steps: number; frogs: number } | null>(null);
   const [lastSentence, setLastSentence] = useState<string | null>(null);
+  const [firstTurn, setFirstTurn] = useState(false);
 
   // ── Riding high: consecutive turns that *gained* frogs. It is not "correct"
   // (the dice decide the sign, not the child) — it is luck celebrated, which
@@ -67,6 +68,7 @@ export function useFrogRoad() {
       prevAboard.current = entry.after;
       return next;
     });
+    setFirstTurn(true);
     setRolled(null);
   }, [rolled, state.finished]);
 
@@ -74,6 +76,7 @@ export function useFrogRoad() {
     setSeed(1 + Math.floor(Math.random() * 10000));
     setRolled(null);
     setLastSentence(null);
+    setFirstTurn(false);
     setRidingHigh(0);
     prevAboard.current = 0;
   }, []);
@@ -82,6 +85,7 @@ export function useFrogRoad() {
     state,
     rolled,
     lastSentence,
+    firstTurn,
     ridingHigh,
     roll,
     confirm,
