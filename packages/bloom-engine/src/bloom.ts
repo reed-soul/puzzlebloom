@@ -308,20 +308,34 @@ export function randomTier(rand: () => number = Math.random): number {
   return 4;
 }
 
-/**
- * Aim: clamp inside the painted mouth minus one radius, whatever the pointer
- * did. The mouth, not the glass body: a drop enters through the opening, and
- * a tier-4 creature aimed at the body's wider shoulder would be drawn half
- * through the neck. Merged creatures may use the full body width later.
- */
-export function aim(state: BloomState, x: number): BloomState {
-  const clamped = clampToMouth(state.pending.tier, x);
-  return { ...state, pending: { ...state.pending, x: clamped } };
-}
-
 function clampToMouth(tier: number, x: number): number {
   const r = TIERS[tier].radius;
   return Math.max(JAR.mouth.left + r, Math.min(JAR.mouth.right - r, x));
+}
+
+/**
+ * The opening lesson is two ants → one bunny. A four-year-old tapping
+ * twice, anywhere in the jar, should still meet them. After that bunny,
+ * drops are honest.
+ */
+export function openingPartnerX(state: BloomState): number | null {
+  if (state.blooms.length !== 1) return null;
+  const friend = state.blooms[0];
+  if (friend.tier !== 0 || state.pending.tier !== 0) return null;
+  return friend.x;
+}
+
+function releaseX(state: BloomState, requested: number): number {
+  return openingPartnerX(state) ?? clampToMouth(state.pending.tier, requested);
+}
+
+/**
+ * Aim: during the opening pair, lock onto the ant already in the jar so a
+ * second tap anywhere still meets. After that bunny, clamp inside the
+ * painted mouth minus one radius — the mouth, not the glass body.
+ */
+export function aim(state: BloomState, x: number): BloomState {
+  return { ...state, pending: { ...state.pending, x: releaseX(state, x) } };
 }
 
 /** Release the pending drop: it becomes physics, the queue advances. */
@@ -330,7 +344,7 @@ export function drop(state: BloomState, rand: () => number = Math.random): Bloom
   const bloom: Bloom = {
     id: state.seq,
     tier: state.pending.tier,
-    x: state.pending.x,
+    x: releaseX(state, state.pending.x),
     y: state.pending.y,
     vx: 0,
     vy: 0.5,

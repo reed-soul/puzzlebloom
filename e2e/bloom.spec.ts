@@ -6,10 +6,11 @@ import { trackProblems } from './helpers';
  *
  * The engine has its own tests: nothing escapes the jar, merges only combine
  * equals, ticks are deterministic. What only the browser can prove is the
- * seam — that drops appear, that aiming works by pointer and by keyboard,
- * that the score moves when a merge happens, and that the run ends with a
- * panel you can restart from. Both render paths are exercised: the DOM path
- * on the default browser, the HTML-in-Canvas path on a flagged Chromium.
+ * seam — that drops appear, that one finger aims then drops, that the
+ * keyboard still works, that the score moves when a merge happens, and that
+ * the run ends with a panel you can restart from. Both render paths are
+ * exercised: the DOM path on the default browser, the HTML-in-Canvas path
+ * on a flagged Chromium.
  */
 
 test.describe('bloom drop', () => {
@@ -25,6 +26,7 @@ test.describe('bloom drop', () => {
     await expect(page.getByRole('status')).toHaveText('Tap the jar to drop an ant.');
     await expect(page.getByRole('img', { name: 'ant and ant make a bunny' })).toBeInViewport();
     await expect(page.locator('.pb-bloom__drop-cue')).toBeVisible();
+    await expect(page.getByText('Arrow keys move. Space or Enter drops.')).toBeHidden();
 
     // Geometry, not just existence: this game shipped once with a stage that
     // rendered at 6×3px because an invalid CSS division collapsed the scale
@@ -74,9 +76,8 @@ test.describe('bloom drop', () => {
     const problems = trackProblems(page);
     await page.goto('/play/bloom/');
 
-    // The stage repaints every frame, which can defeat actionability checks;
-    // the mouse is the honest pointer here anyway — move to aim, press to
-    // aim, release to drop, which is the exact gesture a child makes.
+    // The stage repaints every frame, which can defeat actionability checks.
+    // One finger: press on the jar, slide off it, lift — capture still drops.
     const box = await page.locator('.pb-bloom__stage').boundingBox();
     expect(box).not.toBeNull();
     const cx = box!.x + box!.width / 2;
@@ -85,7 +86,7 @@ test.describe('bloom drop', () => {
     await page.mouse.down();
     await page.mouse.move(box!.x - 4, y);
     await page.mouse.up();
-    await expect(page.getByRole('status')).toHaveText('Drop an ant in the same spot.');
+    await expect(page.getByRole('status')).toHaveText('Tap again to make a bunny.');
     const guide = page.locator('.pb-bloom__guide');
     await expect(guide).toBeVisible();
     expect(Number(await guide.locator('line').getAttribute('x1'))).toBeLessThan(140);
@@ -132,14 +133,38 @@ test.describe('bloom drop', () => {
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Space');
-    await expect(page.getByRole('status')).toHaveText('Drop an ant in the same spot.');
+    await expect(page.getByRole('status')).toHaveText('Tap again to make a bunny.');
     expect(Number(await page.locator('.pb-bloom__guide line').getAttribute('x1'))).toBeLessThan(150);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status')).toHaveText('A bunny! Match two bunnies.');
-    await expect(page.getByText(/Move to aim/)).toBeVisible();
+    await expect(page.getByText('Arrow keys move. Space or Enter drops.')).toBeVisible();
     await exit.focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/$/);
+    expect(problems).toEqual([]);
+  });
+
+  test('two taps on a phone grow a bunny within 15 seconds', async ({ page }, testInfo) => {
+    const problems = trackProblems(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/play/bloom/');
+    await expect(page.getByText('Arrow keys move. Space or Enter drops.')).toBeHidden();
+
+    const jar = page.getByRole('button', { name: 'Drop into the jar' });
+    const box = (await jar.boundingBox())!;
+    expect(box.width).toBeGreaterThan(360);
+    const tapAt = (fraction: number) => {
+      const position = { x: box.width * fraction, y: box.height / 2 };
+      return testInfo.project.use.hasTouch ? jar.tap({ position }) : jar.click({ position });
+    };
+    const started = Date.now();
+    await tapAt(0.15);
+    await tapAt(0.85);
+    await expect(page.getByRole('status')).toHaveText('A bunny! Match two bunnies.', {
+      timeout: 15_000,
+    });
+    await expect(page.getByText('You made a bunny!')).toBeVisible();
+    expect(Date.now() - started).toBeLessThan(15_000);
     expect(problems).toEqual([]);
   });
 

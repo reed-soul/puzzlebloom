@@ -86,7 +86,7 @@ function jarHint(state: BloomState) {
   if (state.over) return '';
   if (state.bestTier === 0) {
     if (state.blooms.length === 0) return 'Tap the jar to drop an ant.';
-    if (state.blooms.length === 1) return 'Drop an ant in the same spot.';
+    if (state.blooms.length === 1) return 'Tap again to make a bunny.';
     return 'Match two ants to make a bunny.';
   }
   if (state.bestTier === 1) return 'A bunny! Match two bunnies.';
@@ -126,6 +126,8 @@ export function BloomGame({ onExit }: Props) {
   const { state, aim, drop, restart, combo, celebration, pops } = useBloom();
   const stageRef = useRef<HTMLDivElement>(null);
   const dropButton = useRef<HTMLButtonElement>(null);
+  const aiming = useRef<number | null>(null);
+  const ignoreClick = useRef(false);
   const firstAnt = state.bestTier === 0 && state.blooms.length === 1 ? state.blooms[0] : undefined;
   // One probe, two consumers: the canvas layer mounts only when the API is
   // there, and the DOM layer hides only then too — never both, never neither.
@@ -148,24 +150,14 @@ export function BloomGame({ onExit }: Props) {
     }
   }, [state.merges, state.blooms]);
 
-  // Pointer input: move to aim, release to drop. Aim follows the pointer
-  // across the WHOLE window, not just the stage — a desktop player moves the
-  // mouse toward the jar from wherever it was, and if the preview only
-  // reacts inside the jar it reads as "PC can't play this" (a real report).
-  // The stage still owns down/up: the drop is a claim about the jar.
-  useEffect(() => {
-    const onMove = (event: PointerEvent) => {
-      const rect = stageRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      aim(((event.clientX - rect.left) / rect.width) * JAR.width);
-    };
-    window.addEventListener('pointermove', onMove);
-    return () => window.removeEventListener('pointermove', onMove);
-  }, [aim]);
-
-  const pointerX = (event: React.PointerEvent<HTMLButtonElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return ((event.clientX - rect.left) / rect.width) * JAR.width;
+  // One finger: press aims, lift drops. A tap is that gesture with no slide.
+  // Hover-follow was a desktop mouse habit — a child's finger has no hover,
+  // and the window listener made the preview wander before they meant to play.
+  // Capture keeps a slide that leaves the jar honest: the drop still happens.
+  const jarX = (clientX: number) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect) return JAR.width / 2;
+    return ((clientX - rect.left) / rect.width) * JAR.width;
   };
 
   return (
@@ -198,11 +190,27 @@ export function BloomGame({ onExit }: Props) {
           disabled={state.over}
           onPointerDown={(event) => {
             if (!event.isPrimary || event.button !== 0) return;
+            event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
-            aim(pointerX(event));
+            aiming.current = event.pointerId;
+            aim(jarX(event.clientX));
+          }}
+          onPointerMove={(event) => {
+            if (aiming.current !== event.pointerId) return;
+            aim(jarX(event.clientX));
           }}
           onPointerUp={(event) => {
-            if (event.isPrimary && event.button === 0) aim(pointerX(event));
+            if (aiming.current !== event.pointerId) return;
+            aiming.current = null;
+            aim(jarX(event.clientX));
+            ignoreClick.current = true;
+            drop();
+            requestAnimationFrame(() => {
+              ignoreClick.current = false;
+            });
+          }}
+          onPointerCancel={(event) => {
+            if (aiming.current === event.pointerId) aiming.current = null;
           }}
           onKeyDown={(event) => {
             const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
@@ -210,7 +218,10 @@ export function BloomGame({ onExit }: Props) {
             event.preventDefault();
             aim(state.pending.x + direction * 14);
           }}
-          onClick={drop}
+          onClick={() => {
+            if (ignoreClick.current) return;
+            drop();
+          }}
         />
         <BloomCanvas state={state} />
         <div className="pb-bloom__dom-stage" hidden={canvasPath}>
@@ -223,7 +234,8 @@ export function BloomGame({ onExit }: Props) {
             aria-hidden="true"
             focusable="false"
           >
-            <path d="M0 110v15m-5-5 5 5 5-5" transform={`translate(${state.pending.x} 0)`} />
+            <circle className="pb-bloom__drop-cue-ring" cx={state.pending.x} cy={118} r="16" />
+            <path d="M0 90v34m-10-10 10 10 10-10" transform={`translate(${state.pending.x} 0)`} />
           </svg>
         )}
         {firstAnt && (
@@ -241,7 +253,7 @@ export function BloomGame({ onExit }: Props) {
               strokeDasharray="1 7"
               strokeLinecap="round"
             />
-            <ellipse cx={firstAnt.x} cy={JAR.inside.bottom} rx={TIERS[0].radius} ry={3} />
+            <ellipse cx={firstAnt.x} cy={JAR.inside.bottom} rx={TIERS[0].radius * 1.7} ry={6} />
           </svg>
         )}
         <MergeJuice merges={state.merges} />
@@ -271,11 +283,11 @@ export function BloomGame({ onExit }: Props) {
         ) : null}
 
         {celebration ? (
-          <div className="pb-bloom__celebrate" role="status">
+          <div className="pb-bloom__celebrate" aria-hidden="true">
             <span className="pb-bloom__celebrate-creature">
               <img src={`/art/bloom/creature-${TIERS[celebration.tier].name}.png`} alt="" draggable={false} />
             </span>
-            <p>A {TIERS[celebration.tier].name}! First time in this garden.</p>
+            <p>You made a {TIERS[celebration.tier].name}!</p>
           </div>
         ) : null}
 
@@ -311,7 +323,7 @@ export function BloomGame({ onExit }: Props) {
       </div>
 
       <p id="bloom-keys" className="pb-bloom__keys">
-        Move to aim, release to drop. Arrow keys aim, Space drops.
+        Arrow keys move. Space or Enter drops.
       </p>
     </div>
   );

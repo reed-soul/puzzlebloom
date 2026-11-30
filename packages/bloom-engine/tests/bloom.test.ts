@@ -122,12 +122,30 @@ describe('merging', () => {
     expect(TIERS[split.bestTier].name).toBe('bunny');
   });
 
-  it('does not award a bunny when the two opening ants land apart', () => {
+  it('meets the opening ants even when the second tap is on the other lip', () => {
     const first = drop(aim(createBloom(), JAR.mouth.left), () => 0.99);
-    const secondDrop = drop(aim(first, JAR.mouth.right), () => 0.99);
-    const second = settle(secondDrop, 180);
-    expect(second.blooms.map((creature) => creature.tier)).toEqual([0, 0]);
-    expect(second.score).toBe(0);
+    const aimedAway = aim(first, JAR.mouth.right);
+    expect(aimedAway.pending.x).toBe(first.blooms[0].x);
+    const second = settle(
+      drop(aimedAway, () => 0.99),
+      180,
+    );
+    expect(second.blooms.map((creature) => TIERS[creature.tier].name)).toEqual(['bunny']);
+    expect(second.score).toBe(6);
+  });
+
+  it('stops steering once the opening bunny exists', () => {
+    const bunny = settle(
+      drop(
+        drop(aim(createBloom(), JAR.mouth.left), () => 0.99),
+        () => 0.99,
+      ),
+      180,
+    );
+    expect(bunny.blooms.map((creature) => TIERS[creature.tier].name)).toEqual(['bunny']);
+    const aimedAway = aim(bunny, JAR.mouth.right);
+    expect(aimedAway.pending.x).toBeGreaterThan(JAR.width / 2);
+    expect(aimedAway.pending.x).not.toBe(bunny.blooms[0].x);
   });
 
   it('never creates a tier above the ninth', () => {

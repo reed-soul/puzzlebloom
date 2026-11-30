@@ -15,10 +15,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * positioned divs, and React reconciling ninety style tags is well within
  * budget on the hardware this site assumes.
  *
- * Input is pointer-only: move to aim, release to drop. Children aged four do
- * not have drag-and-release timing; they have "put it there" and "let go".
- * The keyboard gets the same two things via arrows and space, because every
- * game here is playable without a pointer.
+ * Input is one finger: press to aim, lift to drop. A tap is the same
+ * gesture with no slide — put it there, then let go. Hover-aim is gone,
+ * because a finger has no hover. The keyboard still aims with arrows and
+ * drops with Space, because every game here is playable without a pointer.
  */
 export function useBloom() {
   const [state, setState] = useState<BloomState>(() => createBloom());
@@ -95,13 +95,14 @@ export function useBloom() {
     });
   }, [merges]);
 
-  // ── Celebration: the first time a high tier (ram or above) appears, the
-  // garden throws a party. Once per run per tier, announced politely.
+  // ── Celebration: the first creature of each new kind. The bunny is the
+  // first thing a child makes; hiding the party until ram meant the lesson
+  // landed in silence.
   const [celebration, setCelebration] = useState<{ tier: number } | null>(null);
   const celebrated = useRef(new Set<number>());
   useEffect(() => {
     for (const merge of state.merges) {
-      if (merge.tier >= 6 && !celebrated.current.has(merge.tier)) {
+      if (merge.tier >= 1 && !celebrated.current.has(merge.tier)) {
         celebrated.current.add(merge.tier);
         setCelebration({ tier: merge.tier });
       }
@@ -127,5 +128,5 @@ export function useBloom() {
 
 /** How long a merge keeps the combo alive. Chains take seconds to settle. */
 const COMBO_WINDOW_MS = 2600;
-/** How long the first-of-a-high-tier celebration stays on screen. */
-const CELEBRATION_MS = 2200;
+/** How long the first-of-a-kind celebration stays on screen. */
+const CELEBRATION_MS = 4000;
