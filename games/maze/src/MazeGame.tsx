@@ -1,7 +1,10 @@
-import { type Dir, generateMaze, hint, isSolved, move } from '@puzzlebloom/maze-engine';
-import { Button, chime, GardenCreature, Icon, Segmented } from '@puzzlebloom/ui';
-import { useCallback, useEffect, useState } from 'react';
+import type { Dir } from '@puzzlebloom/maze-engine';
+import { Button, GardenCreature, Icon, Segmented } from '@puzzlebloom/ui';
+import { useEffect, useState } from 'react';
+import { useMaze } from './useMaze';
 import './maze.css';
+
+const FIRST_STEP_MS = 4000;
 
 type Span = '6' | '8' | '10';
 
@@ -11,32 +14,39 @@ const SPANS: Array<{ value: Span; label: string; hint: string }> = [
   { value: '10', label: 'Deep', hint: 'A proper maze' },
 ];
 
+function openingLesson(firstStep: boolean, celebrating: boolean, solved: boolean): string {
+  if (celebrating && firstStep) return 'You took a step!';
+  if (!firstStep) return 'Tap the glowing square.';
+  if (solved) return 'The gate opens.';
+  return 'Walk the sprout to the crown.';
+}
+
+function label(dir: Dir): string {
+  if (dir === 'n') return 'north';
+  if (dir === 's') return 'south';
+  if (dir === 'e') return 'east';
+  return 'west';
+}
+
 interface Props {
   onExit?: () => void;
 }
 
 export function MazeGame({ onExit }: Props) {
-  const [span, setSpan] = useState<Span>('8');
-  const [seed, setSeed] = useState(() => 1 + Math.floor(Math.random() * 10000));
-  const [state, setState] = useState(() => generateMaze(8, 8, seed));
-  const [nudge, setNudge] = useState<Dir | null>(null);
+  const { span, seed, state, firstStep, nudge, openingDir, openingIndex, solved, deal, go, askHint } =
+    useMaze();
+  const [celebrating, setCelebrating] = useState(false);
+  const n = state.width;
 
-  const deal = useCallback((next: Span, nextSeed: number) => {
-    const n = Number(next);
-    setSpan(next);
-    setSeed(nextSeed);
-    setNudge(null);
-    setState(generateMaze(n, n, nextSeed));
-  }, []);
-
-  const go = useCallback((dir: Dir) => {
-    setState((s) => {
-      const next = move(s, dir);
-      if (next !== s) chime(isSolved(next) ? 0.85 : 0.28);
-      return next;
-    });
-    setNudge(null);
-  }, []);
+  useEffect(() => {
+    if (!firstStep) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_STEP_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstStep]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -55,9 +65,6 @@ export function MazeGame({ onExit }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [go]);
 
-  const solved = isSolved(state);
-  const n = state.width;
-
   return (
     <div className="pb-play pb-maze">
       <h1 className="sr-only">Maze Path for kids</h1>
@@ -71,6 +78,9 @@ export function MazeGame({ onExit }: Props) {
           <span className="pb-play__level">Maze Path</span>
         </div>
       </header>
+      <p className="pb-maze__lesson" role="status">
+        {openingLesson(firstStep, celebrating, solved)}
+      </p>
       <div className="pb-play__body">
         {/* biome-ignore lint/a11y/useSemanticElements: ARIA grid is the sanctioned pattern for an interactive board; a <table> cannot walk hedges */}
         <div
@@ -103,7 +113,7 @@ export function MazeGame({ onExit }: Props) {
                 key={index}
                 type="button"
                 role="gridcell"
-                className={`pb-maze-cell${here ? ' is-here' : ''}${goal ? ' is-goal' : ''}`}
+                className={`pb-maze-cell${here ? ' is-here' : ''}${goal ? ' is-goal' : ''}${openingIndex === index ? ' is-opening' : ''}`}
                 style={style}
                 aria-label={here ? 'You are here' : goal ? 'The gate' : `Path ${index}`}
                 onClick={() => {
@@ -124,36 +134,45 @@ export function MazeGame({ onExit }: Props) {
           })}
         </div>
         <aside className="pb-play__side">
-          <p className="pb-calm-note">
-            Walk the sprout to the crown. Tap a neighbouring square, use the arrows, or the pad below. Nothing
-            here chases you.
-          </p>
+          {firstStep ? (
+            <p className="pb-calm-note">Tap a neighbouring square or the pad. Nothing here chases you.</p>
+          ) : null}
           {nudge ? <p className="pb-calm-note">Try stepping {label(nudge)}.</p> : null}
           {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would bring default border/padding this pad does not want */}
           <div className="pb-maze-pad" role="group" aria-label="Walk">
             <span />
             <button
               type="button"
-              className="pb-maze-pad__btn is-n"
+              className={`pb-maze-pad__btn is-n${openingDir === 'n' ? ' is-opening' : ''}`}
               aria-label="North"
               onClick={() => go('n')}
             >
               <Icon name="arrowRight" size={24} />
             </button>
             <span />
-            <button type="button" className="pb-maze-pad__btn is-w" aria-label="West" onClick={() => go('w')}>
+            <button
+              type="button"
+              className={`pb-maze-pad__btn is-w${openingDir === 'w' ? ' is-opening' : ''}`}
+              aria-label="West"
+              onClick={() => go('w')}
+            >
               <Icon name="arrowRight" size={24} />
             </button>
             <span className="pb-maze-pad__here" aria-hidden="true">
               <GardenCreature name="sprout" />
             </span>
-            <button type="button" className="pb-maze-pad__btn is-e" aria-label="East" onClick={() => go('e')}>
+            <button
+              type="button"
+              className={`pb-maze-pad__btn is-e${openingDir === 'e' ? ' is-opening' : ''}`}
+              aria-label="East"
+              onClick={() => go('e')}
+            >
               <Icon name="arrowRight" size={24} />
             </button>
             <span />
             <button
               type="button"
-              className="pb-maze-pad__btn is-s"
+              className={`pb-maze-pad__btn is-s${openingDir === 's' ? ' is-opening' : ''}`}
               aria-label="South"
               onClick={() => go('s')}
             >
@@ -165,17 +184,10 @@ export function MazeGame({ onExit }: Props) {
             label="Garden size"
             value={span}
             options={SPANS}
-            onChange={(v) => deal(v, seed + 1)}
+            onChange={(value) => deal(value, seed + 1)}
             size="sm"
           />
-          <Button
-            variant="quiet"
-            size="sm"
-            block
-            iconLeft="bulb"
-            onClick={() => setNudge(hint(state))}
-            disabled={solved}
-          >
+          <Button variant="quiet" size="sm" block iconLeft="bulb" onClick={askHint} disabled={solved}>
             A little hint
           </Button>
           <Button variant="quiet" size="sm" block iconLeft="sparkle" onClick={() => deal(span, seed + 1)}>
@@ -183,6 +195,11 @@ export function MazeGame({ onExit }: Props) {
           </Button>
         </aside>
       </div>
+      {celebrating && firstStep && !solved ? (
+        <div className="pb-maze__celebrate" aria-hidden="true">
+          <p>You took a step!</p>
+        </div>
+      ) : null}
       {solved ? (
         <div className="pb-win" role="dialog" aria-modal="true" aria-labelledby="pb-maze-win">
           <div className="pb-win__card">
@@ -205,11 +222,4 @@ export function MazeGame({ onExit }: Props) {
       ) : null}
     </div>
   );
-}
-
-function label(dir: Dir): string {
-  if (dir === 'n') return 'north';
-  if (dir === 's') return 'south';
-  if (dir === 'e') return 'east';
-  return 'west';
 }

@@ -85,6 +85,14 @@ export function canMove(state: MazeState, dir: Dir): boolean {
   return !state.cells[state.pos][dir];
 }
 
+/** The square a step in `dir` would land on, or null if a hedge is in the way. */
+export function neighbor(state: MazeState, dir: Dir): number | null {
+  if (!canMove(state, dir)) return null;
+  const r = Math.floor(state.pos / state.width);
+  const c = state.pos % state.width;
+  return idx(state.width, r + DELTA[dir].dr, c + DELTA[dir].dc);
+}
+
 export function move(state: MazeState, dir: Dir): MazeState {
   if (!canMove(state, dir)) return state;
   const r = Math.floor(state.pos / state.width);

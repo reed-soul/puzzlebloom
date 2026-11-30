@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateMaze, hint, isSolved, move } from '../src';
+import { canMove, generateMaze, hint, isSolved, move, neighbor } from '../src';
 
 describe('maze path', () => {
   it('carves a connected garden: every cell is reachable from the gate', () => {
@@ -50,5 +50,15 @@ describe('maze path', () => {
 
   it('the same seed grows the same hedges', () => {
     expect(generateMaze(5, 5, 9).cells).toEqual(generateMaze(5, 5, 9).cells);
+  });
+
+  it('the first hint names a neighbour the sprout can actually step onto', () => {
+    const maze = generateMaze(8, 8, 11);
+    const dir = hint(maze);
+    expect(dir).not.toBeNull();
+    expect(canMove(maze, dir!)).toBe(true);
+    const next = neighbor(maze, dir!);
+    expect(next).not.toBeNull();
+    expect(move(maze, dir!).pos).toBe(next);
   });
 });
