@@ -7,6 +7,23 @@ test.describe('sudoku', () => {
     await waitForBoard(page);
   });
 
+  test('two taps place the glowing digit within 15 seconds', async ({ page }) => {
+    const problems = trackProblems(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/play/sudoku');
+    await waitForBoard(page);
+
+    const started = Date.now();
+    await expect(page.getByRole('status')).toHaveText('Tap the glowing cell.');
+    await page.locator('.pb-cell.is-opening').click();
+    await expect(page.getByRole('status')).toHaveText(/^Tap \d\.$/);
+    await page.locator('.pb-key.is-next').click();
+    await expect(page.locator('.pb-play__celebrate')).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText(/^You placed a \d!$/);
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(problems).toEqual([]);
+  });
+
   test('a board arrives with eighty-one cells and some clues', async ({ page }) => {
     const problems = trackProblems(page);
 

@@ -90,10 +90,40 @@ const humanise = (hint: HintResult): HintResult => ({
 
 export type GameStatus = 'loading' | 'ready';
 
+/** The first empty cell the technique ladder can fill, and the digit it takes. */
+export interface OpeningMove {
+  cell: number;
+  digit: number;
+}
+
 /** A row, column or box that was just filled in. Drives the board's one-off sweep. */
 export interface Celebration {
   id: number;
   lines: Array<{ kind: 'row' | 'col' | 'box'; index: number }>;
+}
+
+function playerHasMoved(game: SudokuGame): boolean {
+  for (let i = 0; i < game.values.length; i++) {
+    if (game.values[i] !== game.puzzle[i]) return true;
+  }
+  return false;
+}
+
+/**
+ * The move a first-session player is pointed at: whatever the hint ladder
+ * would fill next, so long as they have not written anything yet. Once a
+ * digit is on the board the guide stops — the rest of the puzzle is honest.
+ */
+function openingMove(game: SudokuGame): OpeningMove | null {
+  if (playerHasMoved(game)) return null;
+  const hint = nextHint(game);
+  if (hint.kind !== 'step' || !hint.step) return null;
+  const placed = hint.step.placements[0];
+  if (placed) return placed;
+  if (hint.step.target !== null && hint.step.digit !== null) {
+    return { cell: hint.step.target, digit: hint.step.digit };
+  }
+  return null;
 }
 
 /**
@@ -146,6 +176,8 @@ export function useSudoku() {
   const [stats, setStats] = useState<PlayStats>(statsRef.current);
   const [celebration, setCelebration] = useState<Celebration | null>(null);
   const celebrationId = useRef(0);
+  const [opening, setOpening] = useState<OpeningMove | null>(null);
+  const [firstPlace, setFirstPlace] = useState<number | null>(null);
 
   const bump = useCallback(() => setVersion((v: number) => v + 1), []);
 
@@ -216,6 +248,8 @@ export function useSudoku() {
       setSelection(null);
       setPaused(false);
       setCelebration(null);
+      setOpening(null);
+      setFirstPlace(null);
 
       let payload: LoadedPuzzle;
       try {
@@ -238,6 +272,7 @@ export function useSudoku() {
       timerRef.current.reset(0);
       timerRef.current.start();
       setElapsed(0);
+      setOpening(openingMove(game));
       setStatus('ready');
       bump();
       persist();
@@ -261,6 +296,7 @@ export function useSudoku() {
       timerRef.current.reset(saved.elapsedMs ?? 0);
       timerRef.current.start();
       setElapsed(saved.elapsedMs ?? 0);
+      setOpening(openingMove(saved));
       setStatus('ready');
       bump();
       return;
@@ -301,12 +337,18 @@ export function useSudoku() {
         const before = Uint8Array.from(game.values);
         setValue(game, selection, digit);
         if (findMistakes(game).has(selection)) recordMistake(game);
-        else celebrate(before, game);
+        else {
+          celebrate(before, game);
+          if (opening) {
+            setFirstPlace(digit);
+            setOpening(null);
+          }
+        }
       }
       setHint(null);
       settle(game);
     },
-    [celebrate, notesMode, paused, selection, settle, solved],
+    [celebrate, notesMode, opening, paused, selection, settle, solved],
   );
 
   const erase = useCallback(() => {
@@ -347,9 +389,13 @@ export function useSudoku() {
     game.hintsUsed += 1;
     if (hint.step.target !== null) setSelection(hint.step.target);
     celebrate(before, game);
+    if (opening && hint.step.placements[0]) {
+      setFirstPlace(hint.step.placements[0].digit);
+      setOpening(null);
+    }
     setHint(null);
     settle(game);
-  }, [celebrate, hint, settle]);
+  }, [celebrate, hint, opening, settle]);
 
   const dismissHint = useCallback(() => setHint(null), []);
 
@@ -424,6 +470,8 @@ export function useSudoku() {
     creatures,
     stats,
     celebration,
+    opening,
+    firstPlace,
     hasUndo: game ? game.history.length > 0 : false,
     hasRedo: game ? game.future.length > 0 : false,
     canUndo: (game?.history.length ?? 0) > 0,

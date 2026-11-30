@@ -11,6 +11,8 @@ interface BoardProps {
   wrong: Set<number>;
   creatures: boolean;
   focus: number[] | null;
+  /** First-session cell the child should tap; null after the first correct fill. */
+  openingIndex: number | null;
   celebration: Celebration | null;
   onSelect: (cell: number) => void;
 }
@@ -26,6 +28,7 @@ const Cell = memo(function Cell({
   isWrong,
   isConflict,
   isFocus,
+  isOpening,
   creatures,
   onSelect,
 }: {
@@ -39,6 +42,7 @@ const Cell = memo(function Cell({
   isWrong: boolean;
   isConflict: boolean;
   isFocus: boolean;
+  isOpening: boolean;
   creatures: boolean;
   onSelect: (cell: number) => void;
 }) {
@@ -52,6 +56,7 @@ const Cell = memo(function Cell({
   else if (isPeer) classes.push('is-peer');
   if (isWrong || isConflict) classes.push('is-wrong');
   if (isFocus) classes.push('is-focus');
+  if (isOpening) classes.push('is-opening');
   if (col === 2 || col === 5) classes.push('is-box-right');
   if (row === 2 || row === 5) classes.push('is-box-bottom');
 
@@ -141,6 +146,7 @@ export function Board({
   wrong,
   creatures,
   focus,
+  openingIndex,
   celebration,
   onSelect,
 }: BoardProps) {
@@ -167,6 +173,7 @@ export function Board({
             isWrong={wrong.has(index)}
             isConflict={conflicts.has(index)}
             isFocus={focusSet.has(index)}
+            isOpening={openingIndex === index}
             creatures={creatures}
             onSelect={onSelect}
           />

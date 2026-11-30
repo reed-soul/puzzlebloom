@@ -1,6 +1,6 @@
 import type { DifficultyId } from '@puzzlebloom/sudoku-engine';
-import { Button, Chip, Icon, Segmented, useModalFocus } from '@puzzlebloom/ui';
-import { useCallback, useEffect, useRef } from 'react';
+import { Button, Chip, CreatureGlyph, Icon, Segmented, useModalFocus } from '@puzzlebloom/ui';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Board } from './Board';
 import { HintPanel } from './HintPanel';
 import { Keypad } from './Keypad';
@@ -16,6 +16,22 @@ const LEVELS: Array<{ value: DifficultyId; label: string; hint: string }> = [
 ];
 
 const levelLabel = (id: DifficultyId) => LEVELS.find((level) => level.value === id)?.label ?? 'Gentle';
+
+const FIRST_PLACE_MS = 4000;
+
+function openingLesson(
+  opening: { cell: number; digit: number } | null,
+  selection: number | null,
+  firstPlace: number | null,
+  celebrating: boolean,
+  creatures: boolean,
+): string {
+  if (celebrating && firstPlace !== null) return `You placed a ${firstPlace}!`;
+  if (!opening) return 'Fill every empty cell.';
+  if (selection !== opening.cell) return 'Tap the glowing cell.';
+  if (creatures) return 'Tap the glowing creature.';
+  return `Tap ${opening.digit}.`;
+}
 
 interface Props {
   /** Provided by the site shell, so the game never imports the router. */
@@ -48,6 +64,8 @@ export function SudokuGame({ onExit }: Props) {
     remaining,
     creatures,
     celebration,
+    opening,
+    firstPlace,
     difficulty,
     isDaily,
     canUndo,
@@ -136,6 +154,17 @@ export function SudokuGame({ onExit }: Props) {
 
   const winRef = useRef<HTMLDivElement>(null);
   const pauseRef = useRef<HTMLDivElement>(null);
+  const [celebrating, setCelebrating] = useState(false);
+
+  useEffect(() => {
+    if (firstPlace === null) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_PLACE_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstPlace]);
 
   // Both overlays claim to be dialogs, so both have to behave like one: while
   // either is up, the board underneath takes no input and the only exit is a
@@ -160,6 +189,8 @@ export function SudokuGame({ onExit }: Props) {
   }
 
   const hintFocus = hint?.focus ?? hint?.cells ?? null;
+  const lesson = openingLesson(opening, selection, firstPlace, celebrating, creatures);
+  const nextDigit = opening && selection === opening.cell ? opening.digit : null;
 
   return (
     <div className="pb-play">
@@ -193,6 +224,11 @@ export function SudokuGame({ onExit }: Props) {
 
       <div className="pb-play__body">
         <div className="pb-board-wrap">
+          {hint ? null : (
+            <p id="sudoku-hint" className="pb-play__lesson" role="status">
+              {lesson}
+            </p>
+          )}
           <Board
             game={game}
             selection={selection}
@@ -200,9 +236,18 @@ export function SudokuGame({ onExit }: Props) {
             wrong={wrong}
             creatures={creatures}
             focus={hintFocus}
+            openingIndex={opening?.cell ?? null}
             celebration={celebration}
             onSelect={select}
           />
+          {celebrating && firstPlace !== null ? (
+            <div className="pb-play__celebrate" aria-hidden="true">
+              <span className="pb-play__celebrate-mark">
+                {creatures ? <CreatureGlyph digit={firstPlace} size={72} /> : firstPlace}
+              </span>
+              <p>You placed a {firstPlace}!</p>
+            </div>
+          ) : null}
           {paused ? (
             <div
               className="pb-curtain"
@@ -222,7 +267,13 @@ export function SudokuGame({ onExit }: Props) {
         </div>
 
         <aside className="pb-play__side">
-          <Keypad remaining={remaining} creatures={creatures} disabled={paused} onDigit={place} />
+          <Keypad
+            remaining={remaining}
+            creatures={creatures}
+            disabled={paused}
+            nextDigit={nextDigit}
+            onDigit={place}
+          />
 
           <div className="pb-tools">
             <button type="button" className="pb-tool" onClick={undo} disabled={!canUndo} aria-label="Undo">
