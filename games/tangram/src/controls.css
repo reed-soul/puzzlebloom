@@ -47,9 +47,11 @@
     border-color var(--pb-dur) var(--pb-ease);
 }
 
-.pb-tangram .pb-tool:hover:not(:disabled) {
-  background: var(--pb-surface-2);
-  color: var(--pb-ink);
+@media (hover: hover) and (pointer: fine) {
+  .pb-tangram .pb-tool:hover:not(:disabled) {
+    background: var(--pb-surface-2);
+    color: var(--pb-ink);
+  }
 }
 
 .pb-tangram .pb-tool:disabled {

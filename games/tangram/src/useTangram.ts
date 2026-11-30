@@ -64,6 +64,9 @@ const MAX_HISTORY = 60;
  */
 export const SNAP_PX = 14;
 
+/** The first piece a child is asked to drag: the square, the least ambiguous hole. */
+const OPENING_PIECE: PieceId = 'square';
+
 /** Two nudges of the same piece this close together are one undo step. */
 const NUDGE_WINDOW_MS = 1200;
 
@@ -87,6 +90,8 @@ export interface TangramController {
   hintsUsed: number;
   /** How many pieces are off the tray. Not a score, and not shown as one. */
   placed: number;
+  openingPiece: PieceId | null;
+  firstPlace: boolean;
   canUndo: boolean;
   select: (id: PieceId | null) => void;
   beginDrag: (id: PieceId, point: Point) => void;
@@ -172,6 +177,9 @@ export function useTangram(): TangramController {
   const dragRef = useRef<Drag | null>(null);
   const dragOriginRef = useRef<readonly Placement[] | null>(null);
   const nudgeRef = useRef<{ id: PieceId; at: number } | null>(null);
+  const openingRef = useRef<PieceId | null>(OPENING_PIECE);
+  const [openingPiece, setOpeningPiece] = useState<PieceId | null>(OPENING_PIECE);
+  const [firstPlace, setFirstPlace] = useState(false);
 
   const persist = useCallback((finished: boolean) => {
     const current = figureRef.current;
@@ -209,6 +217,16 @@ export function useTangram(): TangramController {
       placementsRef.current = next;
       setPlacements(next);
       setHint(null);
+
+      const guide = openingRef.current;
+      const board = layoutRef.current;
+      const target = guide ? current.pieces.find((piece) => piece.id === guide) : undefined;
+      const placed = guide ? next.find((piece) => piece.id === guide) : undefined;
+      if (guide && target && placed && board && !inTray(placed, board) && same(placed, target)) {
+        openingRef.current = null;
+        setOpeningPiece(null);
+        setFirstPlace(true);
+      }
 
       if (checkFigure(current, next).complete) {
         clockRef.current.pause();
@@ -295,9 +313,25 @@ export function useTangram(): TangramController {
       // A piece parked in the tray is not being solved, so there is nothing to
       // click onto — and snapping it to the silhouette would drag it out of the
       // tray the instant a player let go of it in the wrong place.
-      const snapped = inTray(current, where)
+      let snapped = inTray(current, where)
         ? current
         : snapPlacement(current, cornersFor(drag.id), unitsFor(pxPerUnit));
+
+      // Opening mercy: drop the glowing piece on the silhouette and it finds
+      // its hole, rotation included. After that first click the snap is honest.
+      const figure = figureRef.current;
+      const hole = figure?.pieces.find((piece) => piece.id === drag.id);
+      if (
+        openingRef.current === drag.id &&
+        hole &&
+        !inTray(current, where) &&
+        current.cx >= where.silhouette.minX &&
+        current.cx <= where.silhouette.maxX &&
+        current.cy >= where.silhouette.minY &&
+        current.cy <= where.silhouette.maxY
+      ) {
+        snapped = hole;
+      }
 
       // A tap that moved nothing, or moved so little the snap undid it, is not
       // an undo step. Otherwise the history fills up with presses that did
@@ -424,6 +458,11 @@ export function useTangram(): TangramController {
       clockRef.current.reset(resumeMs);
       clockRef.current.start();
       setElapsed(resumeMs);
+      const moved = start.some((piece) => !inTray(piece, where));
+      const guide = moved ? null : OPENING_PIECE;
+      openingRef.current = guide;
+      setOpeningPiece(guide);
+      setFirstPlace(false);
       setStatus('ready');
     },
     [],
@@ -507,6 +546,8 @@ export function useTangram(): TangramController {
     clock: formatClock(elapsed),
     hintsUsed,
     placed,
+    openingPiece,
+    firstPlace,
     canUndo: !solved && !paused && historyRef.current.length > 0,
     select,
     beginDrag,

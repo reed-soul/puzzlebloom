@@ -46,6 +46,7 @@ interface Props {
   onDragTo: (point: Point) => void;
   onEndDrag: (pxPerUnit: number) => void;
   onNudge: (id: PieceId, dx: number, dy: number, pxPerUnit: number) => void;
+  openingPiece: PieceId | null;
 }
 
 /** A plain nudge, and a coarse one for crossing open space. */
@@ -88,6 +89,7 @@ export function Board({
   onDragTo,
   onEndDrag,
   onNudge,
+  openingPiece,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const pointerRef = useRef<number | null>(null);
@@ -171,7 +173,11 @@ export function Board({
         />
         <g className="pb-tangram__silhouette">
           {figure.pieces.map((where) => (
-            <polygon key={where.id} points={polygonPoints(where)} />
+            <polygon
+              key={where.id}
+              points={polygonPoints(where)}
+              className={where.id === openingPiece ? 'is-opening' : undefined}
+            />
           ))}
         </g>
       </g>
@@ -183,6 +189,7 @@ export function Board({
           if (resting) classes.push('is-tray');
           if (where.id === selected) classes.push('is-selected');
           if (where.id === dragging) classes.push('is-dragging');
+          if (where.id === openingPiece) classes.push('is-opening');
           return (
             // biome-ignore lint/a11y/useSemanticElements: a piece is a polygon in a drawing and no HTML element can be one; buttons laid over the shape would mean two coordinate systems to keep in step
             <polygon

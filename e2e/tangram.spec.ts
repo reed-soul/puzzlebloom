@@ -340,6 +340,24 @@ async function finishWithKeyboard(page: Page): Promise<{ presses: number; tabs: 
 // ---------------------------------------------------------------------------
 
 test.describe('tangram', () => {
+  test('dragging the glowing square onto the shape places it within 15 seconds', async ({ page }) => {
+    const problems = trackProblems(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/play/tangram');
+    const state = await waitForTangramBoard(page);
+
+    const started = Date.now();
+    await expect(page.getByRole('status')).toHaveText('Drag the glowing piece onto the shape.');
+    await expect(page.locator('.pb-tangram__piece.is-opening')).toHaveAttribute('data-piece', 'square');
+    const hole = targetsFor(state).square.centroid;
+    await dragCentroidTo(page, 'square', hole, state);
+    await expect(page.locator('.pb-tangram__celebrate')).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('You placed a piece!');
+    await expect(placedCount(page)).toHaveText('1 of 7 placed');
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(problems).toEqual([]);
+  });
+
   test('a board arrives with seven pieces in the tray, and nothing is logged', async ({ page }) => {
     const problems = trackProblems(page);
     await page.goto('/play/tangram');

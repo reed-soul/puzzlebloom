@@ -1,6 +1,6 @@
 import { FIGURES } from '@puzzlebloom/tangram-engine';
 import { Button, Chip, Icon, useModalFocus } from '@puzzlebloom/ui';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Board, FigureReveal } from './Board';
 import { HintSheet } from './HintSheet';
 import { useTangram } from './useTangram';
@@ -14,6 +14,14 @@ import './controls.css';
  */
 function GameHeading() {
   return <h1 className="sr-only">Tangram for kids</h1>;
+}
+
+const FIRST_PLACE_MS = 4000;
+
+function openingLesson(openingPiece: string | null, firstPlace: boolean, celebrating: boolean): string {
+  if (celebrating && firstPlace) return 'You placed a piece!';
+  if (openingPiece) return 'Drag the glowing piece onto the shape.';
+  return 'Fill the shape with every piece.';
 }
 
 interface Props {
@@ -37,6 +45,8 @@ export function TangramGame({ onExit }: Props) {
     clock,
     hintsUsed,
     placed,
+    openingPiece,
+    firstPlace,
     canUndo,
     select,
     beginDrag,
@@ -57,6 +67,17 @@ export function TangramGame({ onExit }: Props) {
 
   const winRef = useRef<HTMLDivElement>(null);
   const pauseRef = useRef<HTMLDivElement>(null);
+  const [celebrating, setCelebrating] = useState(false);
+
+  useEffect(() => {
+    if (!firstPlace) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_PLACE_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstPlace]);
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
@@ -156,6 +177,11 @@ export function TangramGame({ onExit }: Props) {
 
       <div className="pb-play__body pb-tangram__body">
         <div className="pb-tangram__stage">
+          {hint ? null : (
+            <p id="tangram-hint" className="pb-tangram__lesson" role="status">
+              {openingLesson(openingPiece, firstPlace, celebrating)}
+            </p>
+          )}
           <Board
             figure={figure}
             layout={layout}
@@ -163,12 +189,18 @@ export function TangramGame({ onExit }: Props) {
             selected={selected}
             dragging={dragging}
             solved={solved}
+            openingPiece={openingPiece}
             onSelect={select}
             onBeginDrag={beginDrag}
             onDragTo={dragTo}
             onEndDrag={endDrag}
             onNudge={nudge}
           />
+          {celebrating && firstPlace ? (
+            <div className="pb-tangram__celebrate" aria-hidden="true">
+              <p>You placed a piece!</p>
+            </div>
+          ) : null}
           {paused ? (
             <div
               className="pb-curtain"
@@ -226,8 +258,7 @@ export function TangramGame({ onExit }: Props) {
               </button>
             </div>
             <p className="pb-tangram__hintline">
-              Press a piece and drag it. Its corners click onto other corners when they are close. Turn turns
-              the picked piece an eighth of a turn; Flip mirrors it.
+              Drag a piece onto the shape. Turn rotates it; Flip mirrors it.
             </p>
           </div>
 
