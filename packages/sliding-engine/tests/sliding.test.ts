@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSlide, createPuzzle, isSolved, slide, solvedTiles } from '../src';
+import { canSlide, createPuzzle, isSolved, slidableIndices, slide, solvedTiles } from '../src';
 
 describe('sliding garden', () => {
   it('a fresh walk is not already solved, and is always solvable by reversing', () => {
@@ -28,5 +28,19 @@ describe('sliding garden', () => {
     const a = createPuzzle(4, 42);
     const b = createPuzzle(4, 42);
     expect(a.tiles).toEqual(b.tiles);
+  });
+
+  it('a two-step opening is unsolved and has tiles that can slide', () => {
+    for (const seed of [1, 7, 42, 99]) {
+      const opening = createPuzzle(3, seed, 2);
+      expect(isSolved(opening), `seed ${seed}`).toBe(false);
+      const taps = slidableIndices(opening);
+      expect(taps.length, `seed ${seed}`).toBeGreaterThan(0);
+      expect(taps.every((index) => canSlide(opening, index))).toBe(true);
+      expect(
+        taps.every((index) => !isSolved(slide(opening, index))),
+        `seed ${seed}`,
+      ).toBe(true);
+    }
   });
 });

@@ -38,6 +38,11 @@ export function canSlide(state: SlidingState, index: number): boolean {
   return (r === er && Math.abs(c - ec) === 1) || (c === ec && Math.abs(r - er) === 1);
 }
 
+/** Every tile a child can tap right now — the neighbours of the empty square. */
+export function slidableIndices(state: SlidingState): number[] {
+  return state.tiles.flatMap((_, index) => (canSlide(state, index) ? [index] : []));
+}
+
 export function slide(state: SlidingState, index: number): SlidingState {
   if (!canSlide(state, index)) return state;
   const tiles = state.tiles.slice();

@@ -1,36 +1,40 @@
-import { canSlide, createPuzzle, isSolved, type Size, slide } from '@puzzlebloom/sliding-engine';
-import { Button, bloomCreature, chime, GardenCreature, Icon, Segmented } from '@puzzlebloom/ui';
-import { useCallback, useState } from 'react';
+import type { Size } from '@puzzlebloom/sliding-engine';
+import { Button, bloomCreature, GardenCreature, Icon, Segmented } from '@puzzlebloom/ui';
+import { useEffect, useState } from 'react';
+import { useSliding } from './useSliding';
 import './sliding.css';
+
+const FIRST_SLIDE_MS = 4000;
 
 const SIZES: Array<{ value: Size; label: string; hint: string }> = [
   { value: 3, label: '3×3', hint: 'Eight tiles' },
   { value: 4, label: '4×4', hint: 'Fifteen tiles' },
 ];
 
+function openingLesson(firstSlide: boolean, celebrating: boolean, solved: boolean): string {
+  if (celebrating && firstSlide) return 'The tile slid!';
+  if (!firstSlide) return 'Tap a glowing tile.';
+  if (solved) return 'The picture sits still.';
+  return 'Tap a friend next to the empty square.';
+}
+
 interface Props {
   onExit?: () => void;
 }
 
 export function SlidingGame({ onExit }: Props) {
-  const [size, setSize] = useState<Size>(3);
-  const [seed, setSeed] = useState(() => 1 + Math.floor(Math.random() * 10000));
-  const [state, setState] = useState(() => createPuzzle(3, seed));
+  const { size, seed, state, firstSlide, openingTiles, solved, deal, slideTile } = useSliding();
+  const [celebrating, setCelebrating] = useState(false);
 
-  const deal = useCallback((nextSize: Size, nextSeed: number) => {
-    setSize(nextSize);
-    setSeed(nextSeed);
-    setState(createPuzzle(nextSize, nextSeed));
-  }, []);
-
-  const onSlide = (index: number) => {
-    if (!canSlide(state, index) || isSolved(state)) return;
-    const next = slide(state, index);
-    setState(next);
-    chime(isSolved(next) ? 0.8 : 0.35);
-  };
-
-  const solved = isSolved(state);
+  useEffect(() => {
+    if (!firstSlide) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_SLIDE_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstSlide]);
 
   return (
     <div className="pb-play pb-slide">
@@ -46,6 +50,9 @@ export function SlidingGame({ onExit }: Props) {
           <span className="pb-play__clock">{state.moves} slides</span>
         </div>
       </header>
+      <p className="pb-slide__lesson" role="status">
+        {openingLesson(firstSlide, celebrating, solved)}
+      </p>
       <div className="pb-play__body">
         {/* biome-ignore lint/a11y/useSemanticElements: ARIA grid is the sanctioned pattern for an interactive board; a <table> cannot slide tiles */}
         <div
@@ -61,8 +68,8 @@ export function SlidingGame({ onExit }: Props) {
               key={index}
               type="button"
               role="gridcell"
-              className={`pb-slide-cell${tile === 0 ? ' is-empty' : ''}`}
-              onClick={() => onSlide(index)}
+              className={`pb-slide-cell${tile === 0 ? ' is-empty' : ''}${openingTiles.includes(index) ? ' is-opening' : ''}`}
+              onClick={() => slideTile(index)}
               disabled={tile === 0 || solved}
               aria-label={tile === 0 ? 'Empty square' : `Tile ${tile}`}
             >
@@ -76,14 +83,12 @@ export function SlidingGame({ onExit }: Props) {
           ))}
         </div>
         <aside className="pb-play__side">
-          <p className="pb-calm-note">
-            Tap a friend next to the empty square. Keep sliding until every creature is home.
-          </p>
+          {firstSlide ? <p className="pb-calm-note">Keep sliding until every creature is home.</p> : null}
           <Segmented
             label="Board size"
             value={String(size)}
-            options={SIZES.map((s) => ({ ...s, value: String(s.value) }))}
-            onChange={(v) => deal(Number(v) as Size, seed + 1)}
+            options={SIZES.map((option) => ({ ...option, value: String(option.value) }))}
+            onChange={(value) => deal(Number(value) as Size, seed + 1)}
             size="sm"
           />
           <Button variant="quiet" size="sm" block iconLeft="sparkle" onClick={() => deal(size, seed + 1)}>
@@ -91,6 +96,11 @@ export function SlidingGame({ onExit }: Props) {
           </Button>
         </aside>
       </div>
+      {celebrating && firstSlide && !solved ? (
+        <div className="pb-slide__celebrate" aria-hidden="true">
+          <p>The tile slid!</p>
+        </div>
+      ) : null}
       {solved ? (
         <div className="pb-win" role="dialog" aria-modal="true" aria-labelledby="pb-slide-win">
           <div className="pb-win__card">
