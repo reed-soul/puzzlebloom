@@ -1,4 +1,5 @@
 .pb-flow {
+  position: relative;
   width: min(100%, 50rem);
   margin-inline: auto;
   padding: clamp(0.75rem, 3vw, 2rem) clamp(0.75rem, 3vw, 1.5rem) 3rem;
@@ -160,7 +161,7 @@
   background: color-mix(in oklab, var(--pb-brand) 14%, var(--pb-surface));
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pb-flow-cell:hover:not([aria-disabled])::before {
     background: var(--pb-surface-3);
   }
@@ -202,8 +203,8 @@
   background: var(--pb-flow-paint);
 }
 
-.pb-flow-cell[data-hint] .pb-flow-marker {
-  animation: pb-flow-pulse 1.4s var(--pb-ease) infinite;
+.pb-flow-cell.is-opening::before {
+  animation: pb-flow-guide 1.15s ease-in-out infinite;
 }
 
 .pb-flow-cell:active:not([aria-disabled]) .pb-flow-marker {
@@ -343,15 +344,51 @@
   }
 }
 
-@keyframes pb-flow-pulse {
+@keyframes pb-flow-guide {
   50% {
-    transform: scale(1.08);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--pb-brand) 50%, transparent);
+  }
+}
+
+.pb-flow__celebrate {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--pb-page) 62%, transparent);
+  animation: pb-flow-celebrate-in 0.4s ease-out forwards;
+}
+
+.pb-flow__celebrate p {
+  margin: 0;
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-2xl);
+  color: var(--pb-ink);
+  text-align: center;
+  padding: 0.4rem 1.1rem;
+  border: 2px solid var(--pb-line);
+  border-radius: var(--pb-r-pill);
+  background: var(--pb-surface);
+  box-shadow: 0 4px 0 var(--pb-line);
+}
+
+@keyframes pb-flow-celebrate-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pb-flow-trail path:first-child,
-  .pb-flow-cell[data-hint] .pb-flow-marker {
+  .pb-flow-cell.is-opening::before,
+  .pb-flow__celebrate {
     animation: none;
   }
 }

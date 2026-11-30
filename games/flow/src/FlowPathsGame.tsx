@@ -1,14 +1,41 @@
-import { createFlow, isComplete, isConnected, PUZZLES } from '@puzzlebloom/flow-engine';
+import {
+  createFlow,
+  FILLINGS,
+  type FlowState,
+  isComplete,
+  isConnected,
+  PUZZLES,
+  terminalColor,
+} from '@puzzlebloom/flow-engine';
 import { Button, chime, Icon } from '@puzzlebloom/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlowBoard } from './FlowBoard';
 import './flow.css';
 
+const FIRST_PATH_MS = 4000;
 const GUIDE = [
-  { title: 'Connect the leaves', instruction: 'Drag along the dots, or tap each square.' },
+  { title: 'Connect the leaves', instruction: 'Tap the glowing leaf, then the squares beside it.' },
   { title: 'Make room for two paths', instruction: 'Join matching shapes without crossing paths.' },
   { title: 'Fill the garden', instruction: 'Join matching shapes. Cover every square without crossing.' },
 ] as const;
+
+function firstPathOpening(state: FlowState, guided: boolean, complete: boolean): number | null {
+  if (!guided || complete) return null;
+  const forward = FILLINGS[0][0];
+  const reverse = [...forward].reverse();
+  const path = state.paths[0] ?? [];
+  if (state.active === null) return path[0] ?? forward[0];
+  const last = path[path.length - 1];
+  const route = path[0] === reverse[0] ? reverse : forward;
+  const i = route.indexOf(last);
+  if (i < 0 || i >= route.length - 1) return null;
+  return route[i + 1];
+}
+
+function openingLesson(opening: number | null, state: FlowState): string {
+  if (opening === null) return 'One pair to connect.';
+  return terminalColor(state, opening) === null ? 'Tap the glowing square.' : 'Tap the glowing leaf.';
+}
 
 interface Props {
   onExit?: () => void;
@@ -17,6 +44,7 @@ interface Props {
 export function FlowPathsGame({ onExit }: Props) {
   const [index, setIndex] = useState(0);
   const [state, setState] = useState(() => createFlow(0));
+  const [celebrating, setCelebrating] = useState(false);
   const boardRef = useRef<HTMLFieldSetElement>(null);
   const focusOnDeal = useRef(false);
   const previousCount = useRef(0);
@@ -25,10 +53,12 @@ export function FlowPathsGame({ onExit }: Props) {
   const count = connected.size;
   const filled = new Set([...pairs.flatMap(({ a, b }) => [a, b]), ...Object.values(state.paths).flat()]).size;
   const complete = count === pairs.length && isComplete(state);
+  const guided = index === 0;
+  const opening = firstPathOpening(state, guided, complete);
   const { title, instruction } = GUIDE[Math.min(index, GUIDE.length - 1)];
   const lastPuzzle = index === PUZZLES.length - 1;
 
-  let message = index === 0 ? 'One pair to connect.' : `${count} of ${pairs.length} paths connected.`;
+  let message = index === 0 ? openingLesson(opening, state) : `${count} of ${pairs.length} paths connected.`;
   if (state.blocked !== null) message = 'Go around the other path.';
   else if (complete) message = count === 1 ? 'Path connected!' : 'All paths connected!';
   else if (count === pairs.length) message = 'Now fill the empty squares.';
@@ -37,6 +67,16 @@ export function FlowPathsGame({ onExit }: Props) {
     if (count > previousCount.current) chime(complete ? 0.85 : 0.55, 0.07);
     previousCount.current = count;
   }, [complete, count]);
+
+  useEffect(() => {
+    if (!(guided && complete)) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_PATH_MS);
+    return () => window.clearTimeout(clear);
+  }, [complete, guided]);
 
   useLayoutEffect(() => {
     if (focusOnDeal.current) {
@@ -81,7 +121,8 @@ export function FlowPathsGame({ onExit }: Props) {
           setState={setState}
           connected={connected}
           complete={complete}
-          guided={index === 0}
+          guided={guided}
+          opening={opening}
         />
         <div className="pb-flow__outcome">
           <p className={`pb-flow__status${complete ? ' is-complete' : ''}`} role="status">
@@ -124,6 +165,11 @@ export function FlowPathsGame({ onExit }: Props) {
           </Button>
         </div>
       </div>
+      {celebrating && complete ? (
+        <div className="pb-flow__celebrate" aria-hidden="true">
+          <p>Path connected!</p>
+        </div>
+      ) : null}
     </div>
   );
 }

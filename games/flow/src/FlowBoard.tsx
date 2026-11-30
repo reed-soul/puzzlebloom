@@ -39,6 +39,7 @@ interface Props {
   connected: ReadonlySet<number>;
   complete: boolean;
   guided: boolean;
+  opening: number | null;
 }
 
 function cellFromPoint(event: PointerEvent<HTMLDivElement>, size: number): number | null {
@@ -54,7 +55,7 @@ function tap(state: FlowState, cell: number): FlowState {
   return path[path.length - 1] === cell ? endDrag(state) : extend(state, cell);
 }
 
-export function FlowBoard({ ref, state, setState, connected, complete, guided }: Props) {
+export function FlowBoard({ ref, state, setState, connected, complete, guided, opening }: Props) {
   const { size, pairs } = state.puzzle;
   const [focused, setFocused] = useState(pairs[0].a);
   const gesture = useRef<Stroke | null>(null);
@@ -173,20 +174,12 @@ export function FlowBoard({ ref, state, setState, connected, complete, guided }:
               type="button"
               data-cell={cell}
               data-colour={colour}
-              className="pb-flow-cell"
+              className={`pb-flow-cell${opening === cell ? ' is-opening' : ''}`}
               aria-label={`Row ${row}, column ${column}: ${name}`}
               aria-disabled={complete || undefined}
               data-active={active || undefined}
               data-blocked={state.blocked === cell || undefined}
               data-guided={(guided && !complete && row === 2) || undefined}
-              data-hint={
-                (guided &&
-                  !complete &&
-                  terminal === 0 &&
-                  !connected.has(0) &&
-                  (state.paths[0]?.length ?? 0) < 2) ||
-                undefined
-              }
               tabIndex={cell === focused ? 0 : -1}
               onFocus={() => setFocused(cell)}
               onKeyDown={(event) => moveFocus(event, cell)}

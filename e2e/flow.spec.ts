@@ -43,13 +43,15 @@ test.describe('flow paths', () => {
     const next = page.getByRole('button', { name: 'Next puzzle' });
     const starter = getBoard(page, 3);
     await expect(starter.locator('.pb-flow-trail')).toBeVisible();
-    await expect(starter.locator('[data-hint]')).toHaveCount(2);
+    await expect(starter.locator('.pb-flow-cell.is-opening')).toHaveCount(1);
     await expect(starter.getByRole('button', { name: /leaf/i })).toHaveCount(2);
+    await expect(status).toHaveText('Tap the glowing leaf.');
     await expect(status).not.toHaveText('Path connected!');
 
     await drawPath(page, 3, [3, 5]);
     await expect(getSquare(starter, 3, 5)).toHaveAccessibleName(/leaf.*connected/i);
     await expect(status).toContainText('Path connected!');
+    await expect(page.locator('.pb-flow__celebrate')).toContainText('Path connected!');
     await expect(starter).toBeVisible();
     await next.click();
 
@@ -104,15 +106,19 @@ test.describe('flow paths', () => {
     await page.goto('/play/flow/');
 
     const board = getBoard(page, 3);
+    const started = Date.now();
     await expect(board).toBeInViewport({ ratio: 1 });
     await expect(board.locator('.pb-flow-trail')).toBeInViewport();
+    await expect(page.locator('.pb-flow').getByRole('status')).toHaveText('Tap the glowing leaf.');
     for (const cell of [3, 4, 5]) {
       const square = getSquare(board, 3, cell);
       if (testInfo.project.use.hasTouch) await square.tap();
       else await square.click();
     }
     await expect(page.locator('.pb-flow').getByRole('status')).toContainText('Path connected!');
+    await expect(page.locator('.pb-flow__celebrate')).toContainText('Path connected!');
     await expect(page.getByRole('button', { name: 'Next puzzle' })).toBeInViewport();
+    expect(Date.now() - started).toBeLessThan(15_000);
     expect(problems).toEqual([]);
   });
 
