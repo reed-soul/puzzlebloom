@@ -1,7 +1,30 @@
 import { Button, chime, GardenCreature, Icon } from '@puzzlebloom/ui';
-import { createMeadow, isSolved, select } from '@puzzlebloom/word-search-engine';
-import { useState } from 'react';
+import {
+  createMeadow,
+  isSolved,
+  type MeadowState,
+  type Placement,
+  select,
+} from '@puzzlebloom/word-search-engine';
+import { useEffect, useState } from 'react';
 import './word-search.css';
+
+const FIRST_WORD_MS = 4000;
+
+function shortestUnfound(state: MeadowState): Placement | null {
+  const open = state.placements.filter((placement) => !state.found.includes(placement.word));
+  if (open.length === 0) return null;
+  return open.reduce((shortest, placement) =>
+    placement.word.length < shortest.word.length ? placement : shortest,
+  );
+}
+
+function openingLesson(firstFound: boolean, celebrating: boolean, pickingEnd: boolean): string {
+  if (celebrating && firstFound) return 'You found a word!';
+  if (!firstFound && pickingEnd) return 'Tap the last glowing letter.';
+  if (!firstFound) return 'Tap the first glowing letter.';
+  return 'Tap the first letter of a garden word, then the last.';
+}
 
 interface Props {
   onExit?: () => void;
@@ -11,6 +34,8 @@ export function WordMeadowGame({ onExit }: Props) {
   const [seed, setSeed] = useState(() => 1 + Math.floor(Math.random() * 10000));
   const [state, setState] = useState(() => createMeadow(seed));
   const [pick, setPick] = useState<number | null>(null);
+  const [firstFound, setFirstFound] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
 
   const deal = (nextSeed: number) => {
     setSeed(nextSeed);
@@ -25,12 +50,29 @@ export function WordMeadowGame({ onExit }: Props) {
       return;
     }
     const next = select(state, pick, index);
-    if (next.found.length > state.found.length) chime(0.7);
+    if (next.found.length > state.found.length) {
+      chime(0.7);
+      setFirstFound(true);
+    }
     setState(next);
     setPick(null);
   };
 
+  useEffect(() => {
+    if (!firstFound) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_WORD_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstFound]);
+
   const solved = isSolved(state);
+  const opening = firstFound ? null : shortestUnfound(state);
+  const pickingEnd = opening !== null && pick === opening.cells[0];
+  const openingIndex =
+    opening === null ? null : pickingEnd ? opening.cells[opening.cells.length - 1] : opening.cells[0];
   const foundCells = new Set(
     state.placements
       .filter((placement) => state.found.includes(placement.word))
@@ -53,6 +95,9 @@ export function WordMeadowGame({ onExit }: Props) {
           </span>
         </div>
       </header>
+      <p className="pb-words__lesson" role="status">
+        {openingLesson(firstFound, celebrating, pickingEnd)}
+      </p>
       <div className="pb-play__body">
         {/* biome-ignore lint/a11y/useSemanticElements: ARIA grid is the sanctioned pattern for an interactive board; a <table> cannot select a span */}
         <div
@@ -68,7 +113,7 @@ export function WordMeadowGame({ onExit }: Props) {
               key={index}
               type="button"
               role="gridcell"
-              className={`pb-words-cell${pick === index ? ' is-selected' : ''}${foundCells.has(index) ? ' is-found' : ''}`}
+              className={`pb-words-cell${pick === index ? ' is-selected' : ''}${foundCells.has(index) ? ' is-found' : ''}${openingIndex === index ? ' is-opening' : ''}`}
               onClick={() => onCell(index)}
             >
               {ch}
@@ -76,16 +121,18 @@ export function WordMeadowGame({ onExit }: Props) {
           ))}
         </div>
         <aside className="pb-play__side">
-          <p className="pb-calm-note">
-            Tap the first letter of a garden word, then the last. Across, down or a diagonal — a found word
-            stays lit.
-          </p>
+          {firstFound ? (
+            <p className="pb-calm-note">Across, down or a diagonal — a found word stays lit.</p>
+          ) : null}
           <span className="pb-words-mascot" aria-hidden="true">
             <GardenCreature name="sprout" size={56} />
           </span>
           <div className="pb-words-list">
             {state.words.map((word) => (
-              <span key={word} className={state.found.includes(word) ? 'is-found' : ''}>
+              <span
+                key={word}
+                className={`${state.found.includes(word) ? 'is-found' : ''}${opening?.word === word ? ' is-opening' : ''}`}
+              >
                 {word}
               </span>
             ))}
@@ -95,6 +142,11 @@ export function WordMeadowGame({ onExit }: Props) {
           </Button>
         </aside>
       </div>
+      {celebrating && firstFound && !solved ? (
+        <div className="pb-words__celebrate" aria-hidden="true">
+          <p>You found a word!</p>
+        </div>
+      ) : null}
       {solved ? (
         <div className="pb-win" role="dialog" aria-modal="true" aria-labelledby="pb-words-win">
           <div className="pb-win__card">
