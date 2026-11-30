@@ -1,9 +1,17 @@
-import { createLights, isSolved, press } from '@puzzlebloom/lights-out-engine';
+import { createLights, isSolved, press, solvingPress } from '@puzzlebloom/lights-out-engine';
 import { Button, chime, GardenCreature, Icon, Segmented } from '@puzzlebloom/ui';
 import { useState } from 'react';
 import './lights-out.css';
 
 type Span = '4' | '5';
+
+const OPENING_CLICKS = 1;
+
+function openingLesson(openingIndex: number | null, solved: boolean): string {
+  if (solved) return 'The garden is quiet.';
+  if (openingIndex !== null) return 'Tap the glowing firefly.';
+  return 'Tap a friend. It and its neighbours swap light.';
+}
 
 interface Props {
   onExit?: () => void;
@@ -12,22 +20,26 @@ interface Props {
 export function FireflyGame({ onExit }: Props) {
   const [span, setSpan] = useState<Span>('5');
   const [seed, setSeed] = useState(() => 1 + Math.floor(Math.random() * 10000));
-  const [state, setState] = useState(() => createLights(5, seed));
+  const [firstQuiet, setFirstQuiet] = useState(false);
+  const [state, setState] = useState(() => createLights(5, seed, OPENING_CLICKS));
 
   const deal = (next: Span, nextSeed: number) => {
     setSpan(next);
     setSeed(nextSeed);
-    setState(createLights(Number(next), nextSeed));
+    setState(createLights(Number(next), nextSeed, firstQuiet ? undefined : OPENING_CLICKS));
   };
 
   const onPress = (index: number) => {
     if (isSolved(state)) return;
     const next = press(state, index);
-    chime(isSolved(next) ? 0.85 : 0.3);
+    const quiet = isSolved(next);
+    chime(quiet ? 0.85 : 0.3);
+    if (quiet) setFirstQuiet(true);
     setState(next);
   };
 
   const solved = isSolved(state);
+  const openingIndex = firstQuiet || solved ? null : solvingPress(state);
 
   return (
     <div className="pb-play pb-firefly">
@@ -43,6 +55,9 @@ export function FireflyGame({ onExit }: Props) {
           <span className="pb-play__clock">{state.presses} taps</span>
         </div>
       </header>
+      <p className="pb-firefly__lesson" role="status">
+        {openingLesson(openingIndex, solved)}
+      </p>
       <div className="pb-play__body">
         {/* biome-ignore lint/a11y/useSemanticElements: ARIA grid is the sanctioned pattern for an interactive board; a <table> cannot be tapped as fireflies */}
         <div
@@ -58,7 +73,7 @@ export function FireflyGame({ onExit }: Props) {
               key={index}
               type="button"
               role="gridcell"
-              className={`pb-firefly-cell${on ? ' is-on' : ''}`}
+              className={`pb-firefly-cell${on ? ' is-on' : ''}${openingIndex === index ? ' is-opening' : ''}`}
               aria-label={on ? 'Lit firefly' : 'Dark firefly'}
               onClick={() => onPress(index)}
             >
@@ -67,10 +82,12 @@ export function FireflyGame({ onExit }: Props) {
           ))}
         </div>
         <aside className="pb-play__side">
-          <p className="pb-calm-note">
-            Tap a glowing friend and it, and its four neighbours, swap light for dark. A quiet garden is the
-            whole aim.
-          </p>
+          {firstQuiet ? (
+            <p className="pb-calm-note">
+              Tap a friend and it, and its four neighbours, swap light for dark. A quiet garden is the whole
+              aim.
+            </p>
+          ) : null}
           <Segmented
             label="Garden size"
             value={span}
@@ -78,7 +95,7 @@ export function FireflyGame({ onExit }: Props) {
               { value: '4', label: '4×4', hint: 'A smaller bed' },
               { value: '5', label: '5×5', hint: 'The classic bed' },
             ]}
-            onChange={(v) => deal(v, seed + 1)}
+            onChange={(value) => deal(value, seed + 1)}
             size="sm"
           />
           <Button variant="quiet" size="sm" block iconLeft="sparkle" onClick={() => deal(span, seed + 1)}>

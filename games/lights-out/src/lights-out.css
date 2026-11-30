@@ -4,9 +4,18 @@
  */
 
 .pb-firefly {
+  position: relative;
   width: min(100%, var(--pb-page));
   margin: 0 auto;
   padding: clamp(0.75rem, 2vw, 1.5rem) clamp(0.75rem, 3vw, 2rem) 7rem;
+}
+
+.pb-firefly__lesson {
+  margin: 0 0 1rem;
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-md);
+  color: var(--pb-ink);
+  text-align: center;
 }
 
 .pb-firefly .pb-play__bar {
@@ -30,8 +39,10 @@
   cursor: pointer;
 }
 
-.pb-firefly .pb-back:hover {
-  background: var(--pb-surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .pb-firefly .pb-back:hover {
+    background: var(--pb-surface-2);
+  }
 }
 
 .pb-firefly .pb-play__meta {
@@ -163,8 +174,22 @@
   opacity: 1;
 }
 
-.pb-firefly-cell:hover {
-  background: var(--pb-surface-3);
+@media (hover: hover) and (pointer: fine) {
+  .pb-firefly-cell:hover {
+    background: var(--pb-surface-3);
+  }
+}
+
+.pb-firefly-cell.is-opening {
+  animation: pb-firefly-guide 1.15s ease-in-out infinite;
+}
+
+@keyframes pb-firefly-guide {
+  50% {
+    box-shadow:
+      0 0 12px color-mix(in oklab, var(--pb-accent) 50%, transparent),
+      inset 0 0 0 3px var(--pb-brand);
+  }
 }
 
 .pb-firefly-cell.is-on {
@@ -209,5 +234,11 @@
 @media (max-width: 900px) {
   .pb-firefly .pb-play__body {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-firefly-cell.is-opening {
+    animation-duration: 0.01s;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLights, isSolved, press } from '../src';
+import { createLights, isSolved, press, solvingPress } from '../src';
 
 describe('firefly lights', () => {
   it('a press toggles the firefly and its four neighbours', () => {
@@ -39,6 +39,16 @@ describe('firefly lights', () => {
     for (const seed of [1, 2, 7, 12, 99]) {
       expect(isSolved(createLights(5, seed))).toBe(false);
       expect(isSolved(createLights(4, seed))).toBe(false);
+    }
+  });
+
+  it('a one-press opening has a pad that quiets the garden', () => {
+    for (const seed of [1, 7, 12, 99]) {
+      const opening = createLights(5, seed, 1);
+      expect(isSolved(opening), `seed ${seed}`).toBe(false);
+      const pad = solvingPress(opening);
+      expect(pad, `seed ${seed}`).not.toBeNull();
+      expect(isSolved(press(opening, pad!)), `seed ${seed}`).toBe(true);
     }
   });
 });

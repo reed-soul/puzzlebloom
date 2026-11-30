@@ -55,6 +55,14 @@ export function isSolved(state: LightsState): boolean {
   return state.lit.every((on) => !on);
 }
 
+/** The pad that would quiet the garden in one tap, or null if none does. */
+export function solvingPress(state: LightsState): number | null {
+  for (let index = 0; index < state.lit.length; index += 1) {
+    if (isSolved(press(state, index))) return index;
+  }
+  return null;
+}
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
