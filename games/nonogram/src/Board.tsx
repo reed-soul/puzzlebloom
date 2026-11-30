@@ -13,6 +13,7 @@ interface BoardProps {
   onStrokeEnd: () => void;
   /** A press synthesised by the keyboard, which arrives as a click with detail 0. */
   onActivate: (index: number) => void;
+  openingCells: Set<number>;
 }
 
 const ARROWS: Record<string, { row: number; col: number }> = {
@@ -33,6 +34,7 @@ interface CellProps {
   colClue: string;
   tabbable: boolean;
   isHint: boolean;
+  isOpening: boolean;
   onFocusCell: (index: number) => void;
   onActivate: (index: number) => void;
 }
@@ -48,6 +50,7 @@ const Cell = memo(function Cell({
   colClue,
   tabbable,
   isHint,
+  isOpening,
   onFocusCell,
   onActivate,
 }: CellProps) {
@@ -56,6 +59,7 @@ const Cell = memo(function Cell({
   if (mark === FILL) classes.push('is-filled');
   if (mark === CROSS) classes.push('is-crossed');
   if (isHint) classes.push('is-hint');
+  if (isOpening) classes.push('is-opening');
   if (row === 0) classes.push('is-first-row');
   if (col === 0) classes.push('is-first-col');
   if (col === cols - 1) classes.push('is-last-col');
@@ -103,6 +107,7 @@ export function Board({
   onStrokeMove,
   onStrokeEnd,
   onActivate,
+  openingCells,
 }: BoardProps) {
   const boardRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<number | null>(null);
@@ -206,6 +211,7 @@ export function Board({
             colClue={clueText(puzzle.colClues[col])}
             tabbable={index === focusIndex}
             isHint={hintCells.has(index)}
+            isOpening={openingCells.has(index)}
             onFocusCell={onFocusCell}
             onActivate={onActivate}
           />

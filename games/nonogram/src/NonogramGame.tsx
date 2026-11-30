@@ -1,11 +1,11 @@
-import { BLANK, type Size } from '@puzzlebloom/nonogram-engine';
+import { BLANK, FILL, type Size } from '@puzzlebloom/nonogram-engine';
 import { Button, Chip, Icon, Segmented, useModalFocus } from '@puzzlebloom/ui';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Board } from './Board';
 import { ClueStrip } from './Clues';
 import { HintSheet } from './HintSheet';
 import { Reveal } from './Reveal';
-import { type PlayMode, useNonogram } from './useNonogram';
+import { type OpeningLine, type PlayMode, useNonogram } from './useNonogram';
 import './nonogram.css';
 import './controls.css';
 
@@ -20,6 +20,27 @@ const SIZES: Array<{ value: '5' | '10'; label: string; hint: string }> = [
 ];
 
 const sizeLabel = (size: Size) => (size === 5 ? 'Small 5×5' : 'Medium 10×10');
+
+const FIRST_LINE_MS = 4000;
+
+function openingLesson(
+  opening: OpeningLine | null,
+  marks: Uint8Array,
+  firstLine: 'row' | 'column' | null,
+  celebrating: boolean,
+): string {
+  if (celebrating && firstLine) {
+    return firstLine === 'column' ? 'You filled a column!' : 'You filled a row!';
+  }
+  if (!opening) return 'Fill the squares the numbers describe.';
+  const remaining = opening.cells.filter((cell) => marks[cell] !== FILL).length;
+  const noun = opening.axis === 'column' ? 'column' : 'row';
+  if (opening.cells.length === 1) return 'Tap the glowing square.';
+  if (remaining === opening.cells.length) {
+    return opening.axis === 'column' ? 'Slide down the glowing column.' : 'Slide across the glowing row.';
+  }
+  return `Fill the rest of the glowing ${noun}.`;
+}
 
 /**
  * The page had no heading at all: the outline started at a size label, and a
@@ -51,6 +72,8 @@ export function NonogramGame({ onExit }: Props) {
     clock,
     hintsUsed,
     filled,
+    opening,
+    firstLine,
     canUndo,
     setMode,
     focusCell,
@@ -72,6 +95,17 @@ export function NonogramGame({ onExit }: Props) {
 
   const winRef = useRef<HTMLDivElement>(null);
   const pauseRef = useRef<HTMLDivElement>(null);
+  const [celebrating, setCelebrating] = useState(false);
+
+  useEffect(() => {
+    if (!firstLine) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_LINE_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstLine]);
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
@@ -157,6 +191,8 @@ export function NonogramGame({ onExit }: Props) {
 
   const hintCells = new Set(hint?.focus ?? []);
   const sizeValue = puzzle.rows === 10 ? '10' : '5';
+  const lesson = openingLesson(opening, marks, firstLine, celebrating);
+  const openingCells = new Set(opening ? opening.cells.filter((cell) => marks[cell] !== FILL) : []);
 
   return (
     <div className={`pb-play pb-nono pb-nono--${puzzle.rows === 10 ? 'medium' : 'small'}`}>
@@ -189,15 +225,31 @@ export function NonogramGame({ onExit }: Props) {
 
       <div className="pb-play__body pb-nono__body">
         <div className="pb-nono__stage">
+          {hint ? null : (
+            <p id="nonogram-hint" className="pb-nono__lesson" role="status">
+              {lesson}
+            </p>
+          )}
           <div className="pb-nono__frame">
             <div className="pb-nono__corner" aria-hidden="true" />
-            <ClueStrip axis="column" puzzle={puzzle} marks={marks} />
-            <ClueStrip axis="row" puzzle={puzzle} marks={marks} />
+            <ClueStrip
+              axis="column"
+              puzzle={puzzle}
+              marks={marks}
+              openingIndex={opening?.axis === 'column' ? opening.index : null}
+            />
+            <ClueStrip
+              axis="row"
+              puzzle={puzzle}
+              marks={marks}
+              openingIndex={opening?.axis === 'row' ? opening.index : null}
+            />
             <Board
               puzzle={puzzle}
               marks={marks}
               focusIndex={focusIndex}
               hintCells={hintCells}
+              openingCells={openingCells}
               onFocusCell={focusCell}
               onStrokeStart={startStroke}
               onStrokeMove={continueStroke}
@@ -205,6 +257,11 @@ export function NonogramGame({ onExit }: Props) {
               onActivate={(index) => markCell(index)}
             />
           </div>
+          {celebrating && firstLine ? (
+            <div className="pb-nono__celebrate" aria-hidden="true">
+              <p>{firstLine === 'column' ? 'You filled a column!' : 'You filled a row!'}</p>
+            </div>
+          ) : null}
           {paused ? (
             <div
               className="pb-curtain"
@@ -236,9 +293,7 @@ export function NonogramGame({ onExit }: Props) {
               onChange={(value) => setMode(value)}
             />
             <p className="pb-nono__hintline">
-              {mode === 'fill'
-                ? 'Press and drag to fill a run. Shift and click, or a right click, crosses a square without leaving this mode.'
-                : 'Press and drag to cross a line out. Crossing is how you record a square you have ruled out.'}
+              {mode === 'fill' ? 'Press and drag to fill a run.' : 'Press and drag to cross squares out.'}
             </p>
           </div>
 

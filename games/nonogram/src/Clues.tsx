@@ -4,6 +4,7 @@ interface ClueStripProps {
   axis: 'row' | 'column';
   puzzle: Puzzle;
   marks: Uint8Array;
+  openingIndex: number | null;
 }
 
 /**
@@ -19,7 +20,7 @@ interface ClueStripProps {
  * already in the label of every square in that line, where it is needed at the
  * moment of deciding rather than as a separate table to memorise.
  */
-export function ClueStrip({ axis, puzzle, marks }: ClueStripProps) {
+export function ClueStrip({ axis, puzzle, marks, openingIndex }: ClueStripProps) {
   const count = axis === 'row' ? puzzle.rows : puzzle.cols;
   const clues = axis === 'row' ? puzzle.rowClues : puzzle.colClues;
 
@@ -29,8 +30,11 @@ export function ClueStrip({ axis, puzzle, marks }: ClueStripProps) {
         const runs = clueRuns(clues[index]);
         const done = lineSettled(marks, puzzle, axis, index);
         return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the index is the row or column number, which is what the strip is indexed by
-          <div key={index} className={`pb-nono-clue${done ? ' is-done' : ''}`}>
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: the index is the row or column number, which is what the strip is indexed by
+            key={index}
+            className={`pb-nono-clue${done ? ' is-done' : ''}${openingIndex === index ? ' is-opening' : ''}`}
+          >
             {(runs.length > 0 ? runs : [0]).map((run, position) => (
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: two runs can be the same length, so position is the only identity a run has

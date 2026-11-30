@@ -55,9 +55,11 @@
     border-color var(--pb-dur) var(--pb-ease);
 }
 
-.pb-nono .pb-tool:hover:not(:disabled) {
-  background: var(--pb-surface-2);
-  color: var(--pb-ink);
+@media (hover: hover) and (pointer: fine) {
+  .pb-nono .pb-tool:hover:not(:disabled) {
+    background: var(--pb-surface-2);
+    color: var(--pb-ink);
+  }
 }
 
 .pb-nono .pb-tool:disabled {
@@ -271,5 +273,9 @@
 
   .pb-nono .pb-levels {
     order: 3;
+  }
+
+  .pb-nono__hintline {
+    display: none;
   }
 }

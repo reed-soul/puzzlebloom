@@ -27,6 +27,7 @@ import {
   FILL,
   type Hint,
   isMark,
+  lineMarks,
   localDateKey,
   type Mark,
   nextHint,
@@ -36,6 +37,7 @@ import {
   puzzlesOfSize,
   readProgress,
   type Size,
+  solveLine,
   writeProgress,
 } from '@puzzlebloom/nonogram-engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -46,6 +48,32 @@ const MAX_HISTORY = 80;
 
 export type PlayMode = 'fill' | 'cross';
 export type GameStatus = 'loading' | 'ready';
+
+/** The first line a child can fill by counting: the longest unique fill on a blank board. */
+export interface OpeningLine {
+  axis: 'row' | 'column';
+  index: number;
+  cells: number[];
+}
+
+function openingLine(puzzle: Puzzle): OpeningLine | null {
+  const marks = blankMarks(puzzle);
+  let best: OpeningLine | null = null;
+  const axes = ['row', 'column'] as const;
+  for (const axis of axes) {
+    const count = axis === 'row' ? puzzle.rows : puzzle.cols;
+    for (let index = 0; index < count; index++) {
+      const { cells, line } = lineMarks(marks, puzzle, axis, index);
+      const clue = axis === 'row' ? puzzle.rowClues[index] : puzzle.colClues[index];
+      const deduction = solveLine(line, clue);
+      if (!deduction.consistent || deduction.filled.length === 0) continue;
+      if (!best || deduction.filled.length > best.cells.length) {
+        best = { axis, index, cells: deduction.filled.map((position) => cells[position]) };
+      }
+    }
+  }
+  return best;
+}
 
 export interface NonogramController {
   status: GameStatus;
@@ -62,6 +90,8 @@ export interface NonogramController {
   clock: string;
   hintsUsed: number;
   filled: number;
+  opening: OpeningLine | null;
+  firstLine: 'row' | 'column' | null;
   canUndo: boolean;
   setMode: (mode: PlayMode) => void;
   toggleMode: () => void;
@@ -104,6 +134,9 @@ export function useNonogram(): NonogramController {
   const strokeRef = useRef<{ target: Mark } | null>(null);
   const hintsUsedRef = useRef(0);
   const dailyRef = useRef<string | null>(null);
+  const openingRef = useRef<OpeningLine | null>(null);
+  const [opening, setOpening] = useState<OpeningLine | null>(null);
+  const [firstLine, setFirstLine] = useState<'row' | 'column' | null>(null);
 
   const persist = useCallback((finished: boolean) => {
     const current = puzzleRef.current;
@@ -130,6 +163,13 @@ export function useNonogram(): NonogramController {
       if (!change(next)) return;
       marksRef.current = next;
       setMarks(next);
+
+      const guide = openingRef.current;
+      if (guide?.cells.every((cell) => next[cell] === FILL)) {
+        openingRef.current = null;
+        setOpening(null);
+        setFirstLine(guide.axis);
+      }
 
       const current = puzzleRef.current;
       if (current && pictureComplete(next, current)) {
@@ -299,6 +339,11 @@ export function useNonogram(): NonogramController {
       clockRef.current.reset(resumeMs);
       clockRef.current.start();
       setElapsed(resumeMs);
+      const moved = Boolean(savedMarks?.some((mark) => mark !== BLANK));
+      const guide = moved ? null : openingLine(nextPuzzle);
+      openingRef.current = guide;
+      setOpening(guide);
+      setFirstLine(null);
       setStatus('ready');
     },
     [],
@@ -381,6 +426,8 @@ export function useNonogram(): NonogramController {
     clock: formatClock(elapsed),
     hintsUsed,
     filled,
+    opening,
+    firstLine,
     canUndo: !solved && !paused && (puzzleRef.current ? historyRef.current.length > 0 : false),
     setMode,
     toggleMode: () => setMode((value) => (value === 'fill' ? 'cross' : 'fill')),

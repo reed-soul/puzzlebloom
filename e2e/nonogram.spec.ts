@@ -66,6 +66,25 @@ async function boardGeometry(page: Page) {
 }
 
 test.describe('nonogram', () => {
+  test('five taps fill the glowing row within 15 seconds', async ({ page }) => {
+    const problems = trackProblems(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/play/nonogram');
+    await waitForNonogramBoard(page);
+
+    const started = Date.now();
+    await expect(page.getByRole('status')).toHaveText('Slide across the glowing row.');
+    const indexes = await page
+      .locator('.pb-nono-cell.is-opening')
+      .evaluateAll((nodes) => nodes.map((node) => Number((node as HTMLElement).dataset.index)));
+    expect(indexes.length).toBeGreaterThan(1);
+    for (const index of indexes) await cell(page, index).click();
+    await expect(page.locator('.pb-nono__celebrate')).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('You filled a row!');
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(problems).toEqual([]);
+  });
+
   test('a board arrives with clues, and nothing is logged', async ({ page }) => {
     const problems = trackProblems(page);
     await page.goto('/play/nonogram');
