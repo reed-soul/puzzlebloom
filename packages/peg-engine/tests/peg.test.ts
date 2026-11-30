@@ -17,6 +17,15 @@ describe('peg pond', () => {
     expect(hopsFrom(board, CENTRE + 2)).toEqual([CENTRE]);
   });
 
+  it('the west seed is a one-hop opening into the empty centre', () => {
+    const start = createEnglish();
+    const picked = select(start, CENTRE - 2);
+    expect(picked.selected).toBe(CENTRE - 2);
+    const hopped = select(picked, CENTRE);
+    expect(seedCount(hopped)).toBe(31);
+    expect(hopped.holes[CENTRE]).toBe('seed');
+  });
+
   it('a hop removes the jumped seed, and undo puts it back', () => {
     const start = createEnglish();
     const next = hop(start, CENTRE - 2, CENTRE);

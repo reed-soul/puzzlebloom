@@ -1,4 +1,5 @@
 import {
+  CENTRE,
   createEnglish,
   hasMoves,
   hopsFrom,
@@ -8,8 +9,18 @@ import {
   undo,
 } from '@puzzlebloom/peg-engine';
 import { Button, chime, Icon } from '@puzzlebloom/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import './peg.css';
+
+const FIRST_HOP_MS = 4000;
+const OPENING_FROM = CENTRE - 2;
+
+function openingLesson(firstHop: boolean, celebrating: boolean, pickingLand: boolean): string {
+  if (celebrating && firstHop) return 'The seed hopped!';
+  if (!firstHop && pickingLand) return 'Tap the glowing pad.';
+  if (!firstHop) return 'Tap the glowing seed.';
+  return 'Tap a seed, then an empty pad two hops away.';
+}
 
 interface Props {
   onExit?: () => void;
@@ -17,13 +28,28 @@ interface Props {
 
 export function PegPondGame({ onExit }: Props) {
   const [state, setState] = useState(createEnglish);
+  const [firstHop, setFirstHop] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
   const lands = state.selected === null ? [] : hopsFrom(state, state.selected);
   const stuck = !hasMoves(state) && !isSolved(state);
   const solved = isSolved(state);
+  const pickingLand = !firstHop && state.selected === OPENING_FROM;
+  const openingIndex = firstHop ? null : pickingLand ? CENTRE : OPENING_FROM;
+
+  useEffect(() => {
+    if (!firstHop) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_HOP_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstHop]);
 
   const onHole = (index: number) => {
     const next = select(state, index);
     if (next !== state) chime(next.history.length > state.history.length ? 0.55 : 0.25);
+    if (next.history.length > state.history.length) setFirstHop(true);
     setState(next);
   };
 
@@ -41,6 +67,9 @@ export function PegPondGame({ onExit }: Props) {
           <span className="pb-play__clock">{seedCount(state)} seeds</span>
         </div>
       </header>
+      <p className="pb-peg__lesson" role="status">
+        {openingLesson(firstHop, celebrating, pickingLand)}
+      </p>
       <div className="pb-play__body">
         {/* biome-ignore lint/a11y/useSemanticElements: ARIA grid is the sanctioned pattern for an interactive board; a <table> cannot hop seeds */}
         <div className="pb-peg-board" role="grid" aria-label="Lily pad pond, English board">
@@ -51,7 +80,7 @@ export function PegPondGame({ onExit }: Props) {
               key={index}
               type="button"
               role="gridcell"
-              className={`pb-peg-hole is-${hole}${state.selected === index ? ' is-selected' : ''}${lands.includes(index) ? ' is-land' : ''}`}
+              className={`pb-peg-hole is-${hole}${state.selected === index ? ' is-selected' : ''}${lands.includes(index) ? ' is-land' : ''}${openingIndex === index ? ' is-opening' : ''}`}
               disabled={hole === 'none'}
               aria-label={hole === 'seed' ? 'Seed' : hole === 'empty' ? 'Empty pad' : 'Off the pond'}
               onClick={() => onHole(index)}
@@ -59,10 +88,9 @@ export function PegPondGame({ onExit }: Props) {
           ))}
         </div>
         <aside className="pb-play__side">
-          <p className="pb-calm-note">
-            Tap a seed, then an empty pad two hops away. The seed in between leaves the pond. Undo whenever
-            you like.
-          </p>
+          {firstHop ? (
+            <p className="pb-calm-note">The seed in between leaves the pond. Undo whenever you like.</p>
+          ) : null}
           {stuck ? (
             <p className="pb-calm-note">No hops left. Undo a little, or start the pond again.</p>
           ) : null}
@@ -87,6 +115,11 @@ export function PegPondGame({ onExit }: Props) {
           </Button>
         </aside>
       </div>
+      {celebrating && firstHop && !solved ? (
+        <div className="pb-peg__celebrate" aria-hidden="true">
+          <p>The seed hopped!</p>
+        </div>
+      ) : null}
       {solved ? (
         <div className="pb-win" role="dialog" aria-modal="true" aria-labelledby="pb-peg-win">
           <div className="pb-win__card">
