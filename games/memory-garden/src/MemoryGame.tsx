@@ -1,7 +1,7 @@
-import { type Level, recap as summarise } from '@puzzlebloom/memory-garden-engine';
+import { type Board as BoardState, type Level, recap as summarise } from '@puzzlebloom/memory-garden-engine';
 import { Button, Chip, Icon, Segmented, useModalFocus } from '@puzzlebloom/ui';
-import { useCallback, useEffect, useRef } from 'react';
-import { Board } from './Board';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ART, Board } from './Board';
 import { PairJuice } from './PairJuice';
 import { RecapPanel } from './Recap';
 import { useMemoryGarden } from './useMemoryGarden';
@@ -27,6 +27,18 @@ const SIZE_OPTIONS: Array<{ value: Level; label: string; hint: string }> = [
   { value: 'medium', label: 'Medium', hint: 'Eight pairs, sixteen cards' },
   { value: 'large', label: 'Large', hint: 'Nine pairs, eighteen cards' },
 ];
+
+function gardenHint(board: BoardState, solved: boolean): string {
+  if (solved) return '';
+  if (board.kept === 0) {
+    if (board.open.length === 0) return 'Tap a card.';
+    if (board.open.length === 1) return 'Tap the matching one.';
+    return "Those don't match. Tap another card.";
+  }
+  return 'Find another pair.';
+}
+
+const FIRST_PAIR_MS = 4000;
 
 interface Props {
   /** Provided by the site shell, so the game never imports the router. */
@@ -60,6 +72,20 @@ export function MemoryGame({ onExit }: Props) {
 
   const winRef = useRef<HTMLDivElement>(null);
   const pauseRef = useRef<HTMLDivElement>(null);
+  const [firstPair, setFirstPair] = useState(false);
+
+  useEffect(() => {
+    if (board?.kept === 0) setFirstPair(false);
+  }, [board?.kept]);
+  useEffect(() => {
+    if (!pairFlash || board?.kept !== 1) return;
+    setFirstPair(true);
+  }, [board?.kept, pairFlash]);
+  useEffect(() => {
+    if (!firstPair) return;
+    const clear = setTimeout(() => setFirstPair(false), FIRST_PAIR_MS);
+    return () => clearTimeout(clear);
+  }, [firstPair]);
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
@@ -136,8 +162,28 @@ export function MemoryGame({ onExit }: Props) {
 
       <div className="pb-play__body">
         <div className="pb-memory__stage">
+          <p id="memory-hint" className="pb-memory__lesson" role="status">
+            {gardenHint(board, solved)}
+          </p>
           <Board board={board} columns={columns} onFlip={flip} />
           <PairJuice flash={pairFlash} />
+          {firstPair && pairFlash ? (
+            <div className="pb-memory__celebrate" aria-hidden="true">
+              <span className="pb-memory__celebrate-pair">
+                <img
+                  src={`/art/memory/creature-${ART[board.creatures[pairFlash.a]]}.png`}
+                  alt=""
+                  draggable={false}
+                />
+                <img
+                  src={`/art/memory/creature-${ART[board.creatures[pairFlash.b]]}.png`}
+                  alt=""
+                  draggable={false}
+                />
+              </span>
+              <p>You found a pair!</p>
+            </div>
+          ) : null}
           {paused ? (
             <div
               className="pb-curtain"
@@ -179,8 +225,7 @@ export function MemoryGame({ onExit }: Props) {
               </button>
             </div>
             <p className="pb-memory__hintline">
-              Two cards at a time. A pair that misses stays face up until you turn the next card, so there is
-              no rush to read it.
+              A pair that misses stays face up until you tap the next card.
             </p>
           </div>
 

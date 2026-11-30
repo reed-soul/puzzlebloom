@@ -174,6 +174,15 @@
   justify-items: center;
 }
 
+.pb-memory__lesson {
+  margin: 0 0 0.6rem;
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-md);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+
 /* ---------------- the grid of cards ---------------- */
 
 .pb-memory__grid {
@@ -279,6 +288,19 @@
   border: 3px solid var(--pb-brand);
   background: color-mix(in oklab, var(--pb-brand) 12%, var(--pb-surface));
   box-shadow: none;
+}
+
+.pb-memory__card.is-opening-partner.is-down .pb-memory__back {
+  border-color: var(--pb-brand);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--pb-brand) 40%, transparent);
+  animation: pb-memory-guide 1.15s ease-in-out infinite;
+}
+
+@keyframes pb-memory-guide {
+  50% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--pb-brand) 28%, transparent);
+  }
 }
 
 .pb-memory__front img {
@@ -550,5 +572,58 @@
 @media (max-width: 900px) {
   .pb-memory .pb-play__body {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pb-memory__hintline {
+    display: none;
+  }
+}
+
+.pb-memory__celebrate {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--pb-page) 62%, transparent);
+  animation: pb-memory-fade 0.4s ease-out forwards;
+}
+
+.pb-memory__celebrate p {
+  margin: 0;
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-2xl);
+  color: var(--pb-ink);
+  text-align: center;
+  padding: 0.4rem 1.1rem;
+  border: 2px solid var(--pb-line);
+  border-radius: var(--pb-r-pill);
+  background: var(--pb-surface);
+  box-shadow: 0 4px 0 var(--pb-line);
+}
+
+.pb-memory__celebrate-pair {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  animation: pb-memory-pop 0.9s cubic-bezier(0.3, 1.6, 0.4, 1);
+}
+
+.pb-memory__celebrate-pair img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-memory__card.is-opening-partner.is-down .pb-memory__back,
+  .pb-memory__celebrate,
+  .pb-memory__celebrate-pair {
+    animation-duration: 0.01s;
   }
 }

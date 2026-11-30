@@ -273,6 +273,7 @@ test('the board arrives, twelve cards face down, and nothing logs', async ({ pag
 
   await expect(page.locator('.pb-memory__count')).toHaveText('0 of 6 kept');
   await expect(page.locator('.pb-play__level')).toHaveText('Six pairs');
+  await expect(page.getByRole('status')).toHaveText('Tap a card.');
   // The layout is three columns on a phone and four on a desktop, and this test
   // runs at both widths — so what is asserted here is the relation, not a
   // number: the count the hint does its row arithmetic with is the count the
@@ -286,6 +287,24 @@ test('the board arrives, twelve cards face down, and nothing logs', async ({ pag
     );
   });
 
+  expect(problems).toEqual([]);
+});
+
+test('two taps keep a pair within 15 seconds', async ({ page }) => {
+  const problems = trackProblems(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/play/memory-garden');
+  await waitForBoard(page);
+
+  const started = Date.now();
+  await press(page, 0);
+  await expect(page.getByRole('status')).toHaveText('Tap the matching one.');
+  const partner = page.locator(`${CARD}.is-opening-partner`);
+  await expect(partner).toBeVisible();
+  await partner.click();
+  await expect(page.locator('.pb-memory__count')).toHaveText('1 of 6 kept', { timeout: 15_000 });
+  await expect(page.getByText('You found a pair!')).toBeVisible();
+  expect(Date.now() - started).toBeLessThan(15_000);
   expect(problems).toEqual([]);
 });
 
