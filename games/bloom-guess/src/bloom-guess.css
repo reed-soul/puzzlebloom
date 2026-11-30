@@ -4,9 +4,18 @@
  */
 
 .pb-guess {
+  position: relative;
   width: min(100%, var(--pb-page));
   margin: 0 auto;
   padding: clamp(0.75rem, 2vw, 1.5rem) clamp(0.75rem, 3vw, 2rem) 7rem;
+}
+
+.pb-guess__lesson {
+  margin: 0 0 1rem;
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-md);
+  color: var(--pb-ink);
+  text-align: center;
 }
 
 .pb-guess .pb-play__bar {
@@ -30,8 +39,10 @@
   cursor: pointer;
 }
 
-.pb-guess .pb-back:hover {
-  background: var(--pb-surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .pb-guess .pb-back:hover {
+    background: var(--pb-surface-2);
+  }
 }
 
 .pb-guess .pb-play__meta {
@@ -145,8 +156,10 @@
   font-weight: 700;
 }
 
-.pb-guess-cell:hover {
-  background: var(--pb-surface-3);
+@media (hover: hover) and (pointer: fine) {
+  .pb-guess-cell:hover {
+    background: var(--pb-surface-3);
+  }
 }
 
 .pb-guess-cell.is-on {
@@ -220,6 +233,58 @@
 }
 .pb-guess-key.is-hit {
   background: color-mix(in oklab, var(--pb-brand) 28%, var(--pb-surface));
+}
+
+.pb-guess-key.is-opening {
+  animation: pb-guess-guide 1.15s ease-in-out infinite;
+}
+
+@keyframes pb-guess-guide {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--pb-brand) 50%, transparent);
+  }
+}
+
+.pb-guess__celebrate {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--pb-page) 62%, transparent);
+  animation: pb-guess-celebrate-in 0.4s ease-out forwards;
+}
+
+.pb-guess__celebrate p {
+  margin: 0;
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-2xl);
+  color: var(--pb-ink);
+  text-align: center;
+  padding: 0.4rem 1.1rem;
+  border: 2px solid var(--pb-line);
+  border-radius: var(--pb-r-pill);
+  background: var(--pb-surface);
+  box-shadow: 0 4px 0 var(--pb-line);
+}
+
+@keyframes pb-guess-celebrate-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-guess-key.is-opening,
+  .pb-guess__celebrate {
+    animation-duration: 0.01s;
+  }
 }
 .pb-guess-key.is-miss {
   opacity: 0.45;

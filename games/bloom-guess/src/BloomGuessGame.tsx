@@ -1,9 +1,21 @@
-import { createGuess, guess, isLost, isWon, mask } from '@puzzlebloom/bloom-guess-engine';
+import { createGuess, type GuessState, guess, isLost, isWon, mask } from '@puzzlebloom/bloom-guess-engine';
 import { Button, chime, GardenCreature, Icon } from '@puzzlebloom/ui';
 import { useCallback, useEffect, useState } from 'react';
 import './bloom-guess.css';
 
 const KEYS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const FIRST_HIT_MS = 4000;
+
+function openingLetter(state: GuessState, firstHit: boolean): string | null {
+  if (firstHit || isWon(state) || isLost(state)) return null;
+  return [...state.word].find((ch) => !state.guessed.includes(ch)) ?? null;
+}
+
+function openingLesson(firstHit: boolean, celebrating: boolean): string {
+  if (celebrating && firstHit) return 'A letter bloomed!';
+  if (!firstHit) return 'Tap the glowing letter.';
+  return 'Tap a letter. A miss sheds a petal.';
+}
 
 interface Props {
   onExit?: () => void;
@@ -12,11 +24,24 @@ interface Props {
 export function BloomGuessGame({ onExit }: Props) {
   const [seed, setSeed] = useState(() => 1 + Math.floor(Math.random() * 10000));
   const [state, setState] = useState(() => createGuess(seed));
+  const [firstHit, setFirstHit] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
+  const hinted = openingLetter(state, firstHit);
 
   const deal = (nextSeed: number) => {
     setSeed(nextSeed);
     setState(createGuess(nextSeed));
   };
+
+  useEffect(() => {
+    if (!firstHit) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_HIT_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstHit]);
 
   const onLetter = useCallback((ch: string) => {
     setState((current) => {
@@ -26,6 +51,10 @@ export function BloomGuessGame({ onExit }: Props) {
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    if (state.guessed.some((ch) => state.word.includes(ch))) setFirstHit(true);
+  }, [state]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -53,6 +82,9 @@ export function BloomGuessGame({ onExit }: Props) {
           <span className="pb-play__level">Bloom Guess</span>
         </div>
       </header>
+      <p className="pb-guess__lesson" role="status">
+        {openingLesson(firstHit, celebrating)}
+      </p>
       <div className="pb-play__body">
         <div>
           <div className="pb-guess-petals" role="img" aria-label={`${state.petals} petals left`}>
@@ -72,7 +104,7 @@ export function BloomGuessGame({ onExit }: Props) {
                 <button
                   key={ch}
                   type="button"
-                  className={`pb-guess-key${hit ? ' is-hit' : ''}${used && !hit ? ' is-miss' : ''}`}
+                  className={`pb-guess-key${hit ? ' is-hit' : ''}${used && !hit ? ' is-miss' : ''}${hinted === ch ? ' is-opening' : ''}`}
                   disabled={used || won || lost}
                   onClick={() => onLetter(ch)}
                 >
@@ -83,15 +115,21 @@ export function BloomGuessGame({ onExit }: Props) {
           </div>
         </div>
         <aside className="pb-play__side">
-          <p className="pb-calm-note">
-            A garden word is hiding. Tap a letter. A miss sheds a petal; six petals is the whole bloom, never
-            a gallows.
-          </p>
+          {firstHit ? (
+            <p className="pb-calm-note">
+              A miss sheds a petal. Six petals is the whole bloom, never a gallows.
+            </p>
+          ) : null}
           <Button variant="quiet" size="sm" block iconLeft="sparkle" onClick={() => deal(seed + 1)}>
             Another word
           </Button>
         </aside>
       </div>
+      {celebrating && firstHit && !won && !lost ? (
+        <div className="pb-guess__celebrate" aria-hidden="true">
+          <p>A letter bloomed!</p>
+        </div>
+      ) : null}
       {won || lost ? (
         <div className="pb-win" role="dialog" aria-modal="true" aria-labelledby="pb-guess-win">
           <div className="pb-win__card">
