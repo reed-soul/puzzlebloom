@@ -12,8 +12,20 @@ import { Button, chime, GardenCreature, Icon } from '@puzzlebloom/ui';
 import { useEffect, useRef, useState } from 'react';
 import './simon.css';
 
+const FIRST_COPY_MS = 4000;
+
 const NAMES = ['Sun', 'Honey', 'Sky', 'Leaf'] as const;
 const FACES = ['ant', 'bunny', 'bird', 'frog'] as const;
+
+function openingLesson(firstCopy: boolean, celebrating: boolean, phase: EchoState['phase']): string {
+  if (celebrating && firstCopy) return 'You copied it!';
+  if (!firstCopy && (phase === 'listen' || phase === 'again')) return 'Watch the friend light up.';
+  if (!firstCopy && phase === 'copy') return 'Tap the glowing friend.';
+  if (phase === 'copy') return 'Your turn. Tap the friends in the same order.';
+  if (phase === 'again') return 'Have another go — the same bloom, no rush.';
+  if (phase === 'bloom') return 'The whole bloom remembered.';
+  return 'Watch the four friends light up.';
+}
 
 interface Props {
   onExit?: () => void;
@@ -24,6 +36,8 @@ export function EchoBloomGame({ onExit }: Props) {
   const [state, setState] = useState<EchoState>(() => createEcho(seed));
   const [lit, setLit] = useState<Pad | null>(null);
   const [muted, setMuted] = useState(false);
+  const [firstCopy, setFirstCopy] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
   const timer = useRef<number[]>([]);
 
   const ping = (pad: Pad) => {
@@ -59,18 +73,33 @@ export function EchoBloomGame({ onExit }: Props) {
     };
   }, [state.phase, state.sequence]);
 
+  useEffect(() => {
+    if (!firstCopy) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_COPY_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstCopy]);
+
   const onPad = (pad: Pad) => {
     if (state.phase !== 'copy') return;
     ping(pad);
     setLit(pad);
     window.setTimeout(() => setLit(null), 220);
     const next = press(state, pad);
+    if (next.phase !== 'again' && !firstCopy && state.sequence.length === 1) {
+      setFirstCopy(true);
+    }
     if (next.phase === 'listen') {
       setState(grow(next, seed));
       return;
     }
     setState(next);
   };
+
+  const openingPad = !firstCopy && state.phase === 'copy' ? state.sequence[state.copied] : null;
 
   const restart = () => {
     const nextSeed = seed + 1;
@@ -94,6 +123,9 @@ export function EchoBloomGame({ onExit }: Props) {
           </span>
         </div>
       </header>
+      <p className="pb-echo__lesson" role="status">
+        {openingLesson(firstCopy, celebrating, state.phase)}
+      </p>
       <div className="pb-play__body">
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would bring default border/padding these pads do not want */}
         <div className="pb-echo-pads" role="group" aria-label="Four blooms">
@@ -101,7 +133,7 @@ export function EchoBloomGame({ onExit }: Props) {
             <button
               key={pad}
               type="button"
-              className={`pb-echo-pad pb-echo-pad--${pad}${lit === pad ? ' is-lit' : ''}`}
+              className={`pb-echo-pad pb-echo-pad--${pad}${lit === pad ? ' is-lit' : ''}${openingPad === pad ? ' is-opening' : ''}`}
               aria-label={NAMES[pad]}
               onClick={() => onPad(pad)}
               disabled={state.phase !== 'copy'}
@@ -111,15 +143,6 @@ export function EchoBloomGame({ onExit }: Props) {
           ))}
         </div>
         <aside className="pb-play__side">
-          <p className="pb-calm-note">
-            {state.phase === 'copy'
-              ? 'Your turn. Tap the friends in the same order.'
-              : state.phase === 'again'
-                ? 'Have another go — the same bloom, no rush.'
-                : state.phase === 'bloom'
-                  ? 'The whole bloom remembered.'
-                  : 'Watch the four friends light up.'}
-          </p>
           <Button variant="quiet" size="sm" block onClick={() => setMuted((m) => !m)}>
             {muted ? 'Chimes off' : 'Hush the chimes'}
           </Button>
@@ -133,6 +156,11 @@ export function EchoBloomGame({ onExit }: Props) {
           </Button>
         </aside>
       </div>
+      {celebrating && firstCopy && state.phase !== 'bloom' ? (
+        <div className="pb-echo__celebrate" aria-hidden="true">
+          <p>You copied it!</p>
+        </div>
+      ) : null}
       {state.phase === 'bloom' ? (
         <div className="pb-win" role="dialog" aria-modal="true" aria-labelledby="pb-echo-win">
           <div className="pb-win__card">
