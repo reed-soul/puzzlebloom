@@ -46,6 +46,20 @@ async function filledCells(page: import('@playwright/test').Page, index: number)
 }
 
 test.describe('stone shadows', () => {
+  test('the first glowing square agrees the shadows in under 15 seconds', async ({ page }) => {
+    const problems = trackProblems(page);
+    await openPlot(page);
+
+    const started = Date.now();
+    await expect(page.locator('.pb-shd__cell.is-opening')).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('Tap the glowing square.');
+    await page.locator('.pb-shd__cell.is-opening').click();
+    await expect(page.locator('.pb-shd__celebrate')).toContainText('The shadows agree!');
+    await expect(page.getByRole('status')).toHaveText('All three shadows agree.');
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(problems).toEqual([]);
+  });
+
   test('loads with a heading, three plans and a plot of sixteen columns', async ({ page }) => {
     const problems = trackProblems(page);
     await openPlot(page);

@@ -11,10 +11,25 @@ import {
 } from '@puzzlebloom/shadows-engine';
 import { Segmented } from '@puzzlebloom/ui';
 import { useTheme } from '@puzzlebloom/ui/theme';
-import { type CSSProperties, useRef } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { ShadowScene } from './ShadowScene';
 import { type StackMode, useShadows } from './useShadows';
 import './shadows.css';
+
+const FIRST_PLACE_MS = 4000;
+
+function openingLesson(
+  openingCell: number | null,
+  stones: number,
+  solved: boolean,
+  agreeing: number,
+): string {
+  if (openingCell !== null && stones === 0) return 'Tap the glowing square.';
+  if (solved) return 'All three shadows agree.';
+  if (agreeing === 0) return 'None of the three shadows agrees yet.';
+  if (agreeing === 1) return 'One of the three shadows agrees.';
+  return 'Two of the three shadows agree.';
+}
 
 /**
  * Stone Shadows.
@@ -159,7 +174,7 @@ function Plot({ game }: { game: ReturnType<typeof useShadows> }) {
             key={cell}
             type="button"
             data-cell={cell}
-            className={`pb-shd__cell${height > 0 ? ' has-stones' : ''}`}
+            className={`pb-shd__cell${height > 0 ? ' has-stones' : ''}${game.openingCell === cell ? ' is-opening' : ''}`}
             style={{ '--pb-shd-height': `${(height / MAX_HEIGHT) * 100}%` } as CSSProperties}
             aria-label={`Row ${rank + 1}, column ${file + 1}: ${plural(height, 'stone', 'stones')}`}
             onClick={() => game.tap(cell)}
@@ -188,9 +203,22 @@ export function ShadowsGame({ onExit }: Props) {
   const { theme } = useTheme();
   const { front, side, top } = game.report;
   const agreeing = [front, side, top].filter((panel) => panel.extra === 0 && panel.missing === 0).length;
+  const [celebrating, setCelebrating] = useState(false);
+
+  useEffect(() => {
+    if (!game.firstPlace) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_PLACE_MS);
+    return () => window.clearTimeout(clear);
+  }, [game.firstPlace]);
 
   return (
-    <div className={`pb-play pb-shd${game.solved ? ' is-solved' : ''}`}>
+    <div
+      className={`pb-play pb-shd${game.solved ? ' is-solved' : ''}${game.openingCell !== null ? ' is-opening' : ''}`}
+    >
       {/* The visible bar is a back button, a level name and a stone count — the
           right interface and the wrong document. So the heading is real. */}
       <h1 className="sr-only">Stone shadows: stack stones until three shadows agree</h1>
@@ -209,10 +237,16 @@ export function ShadowsGame({ onExit }: Props) {
         </div>
       </header>
 
-      <p className="pb-shd__lede">
-        Three lanterns cast one plot of stones onto three walls. The walls are drawn; the stones are not.
-        Stand stones on the plot until every wall agrees. The front wall cannot tell how far back a stone
-        stands, and the side wall cannot tell which column it is in — only all three together pin it down.
+      {game.openingCell !== null && game.stones === 0 ? null : (
+        <p className="pb-shd__lede">
+          Three lanterns cast one plot of stones onto three walls. The walls are drawn; the stones are not.
+          Stand stones on the plot until every wall agrees. The front wall cannot tell how far back a stone
+          stands, and the side wall cannot tell which column it is in — only all three together pin it down.
+        </p>
+      )}
+
+      <p className="pb-shd__status pb-shd__lesson" role="status">
+        {openingLesson(game.openingCell, game.stones, game.solved, agreeing)}
       </p>
 
       <div className="pb-shd__stage">
@@ -242,15 +276,11 @@ export function ShadowsGame({ onExit }: Props) {
         <Plot game={game} />
       </div>
 
-      <p className="pb-shd__status" aria-live="polite">
-        {game.solved
-          ? 'All three shadows agree.'
-          : agreeing === 0
-            ? 'None of the three shadows agrees yet.'
-            : agreeing === 1
-              ? 'One of the three shadows agrees.'
-              : `Two of the three shadows agree.`}
-      </p>
+      {celebrating && game.firstPlace ? (
+        <div className="pb-shd__celebrate" aria-hidden="true">
+          <p>The shadows agree!</p>
+        </div>
+      ) : null}
 
       {/* Before the controls, not after: it is the answer to the puzzle, and an
           answer that lands below the fold reads as nothing having happened. */}

@@ -10,6 +10,7 @@ import {
   type Report,
   raise,
   report,
+  SIZE,
   stoneCount,
 } from '@puzzlebloom/shadows-engine';
 import { useCallback, useMemo, useState } from 'react';
@@ -28,6 +29,9 @@ export interface ShadowsGame {
   solved: boolean;
   /** The one thing worth saying about the plot right now, or nothing. */
   hint: Complaint | null;
+  /** The first empty square the plans name, until a child has placed there. */
+  openingCell: number | null;
+  firstPlace: boolean;
   chooseMode: (mode: StackMode) => void;
   tap: (cell: number) => void;
   askForHint: () => void;
@@ -50,10 +54,16 @@ export function useShadows(): ShadowsGame {
   const [heights, setHeights] = useState<Heights>(emptyPlot);
   const [mode, setMode] = useState<StackMode>('place');
   const [hint, setHint] = useState<Complaint | null>(null);
+  const [firstPlace, setFirstPlace] = useState(false);
 
   const level = LEVELS[levelIndex];
   const solved = matches(heights, level.target);
   const standing = useMemo(() => report(heights, level.target), [heights, level]);
+  const openingCell = useMemo(() => {
+    if (firstPlace || levelIndex !== 0) return null;
+    const gap = complaints(emptyPlot(), LEVELS[0].target).find((item) => item.kind === 'gap');
+    return gap ? gap.rank * SIZE + gap.file : null;
+  }, [firstPlace, levelIndex]);
 
   /**
    * One handler for both directions, decided by the mode rather than by which
@@ -66,8 +76,11 @@ export function useShadows(): ShadowsGame {
       if (solved) return; // the shadows already agree; leave the figure alone
       setHeights((current) => (mode === 'lift' ? lower(current, cell) : raise(current, cell)));
       setHint(null);
+      if (openingCell !== null && cell === openingCell && mode === 'place') {
+        setFirstPlace(true);
+      }
     },
-    [mode, solved],
+    [mode, openingCell, solved],
   );
 
   const restart = useCallback(() => {
@@ -92,6 +105,8 @@ export function useShadows(): ShadowsGame {
     report: standing,
     solved,
     hint,
+    openingCell,
+    firstPlace,
     chooseMode: setMode,
     tap,
     // Read on demand rather than derived on every render: a hint is a thing you
