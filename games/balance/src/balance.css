@@ -17,8 +17,21 @@
 
 .pb-bal__target {
   margin: 0;
-  font-size: var(--pb-fs-sm);
-  color: var(--pb-ink-soft);
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-md);
+  font-weight: 700;
+  color: var(--pb-ink);
+}
+
+.pb-balance .is-next {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--pb-brand) 40%, transparent);
+  animation: pb-bal-guide 1.15s ease-in-out infinite;
+}
+
+@keyframes pb-bal-guide {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--pb-brand) 28%, transparent);
+  }
 }
 
 .pb-bal__stage {
@@ -242,6 +255,10 @@
 @media (prefers-reduced-motion: reduce) {
   .pb-bal__beam {
     transition: none;
+  }
+
+  .pb-balance .is-next {
+    animation-duration: 0.01s;
   }
 }
 

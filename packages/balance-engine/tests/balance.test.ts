@@ -8,6 +8,7 @@ import {
   equationOf,
   generatePuzzle,
   leftTotal,
+  OPENING_PUZZLE,
   panTotal,
   removeFrog,
   removeTopTile,
@@ -133,6 +134,11 @@ describe('editing the pan', () => {
 });
 
 describe('puzzle generation', () => {
+  it('opens on three so the first weigh is a short count', () => {
+    expect(OPENING_PUZZLE.left).toEqual([3]);
+    expect(OPENING_PUZZLE.targetTotal).toBe(3);
+  });
+
   it('level one gives a single numeral between 3 and 9', () => {
     for (let seed = 1; seed <= 50; seed++) {
       const puzzle = generatePuzzle(1, seed);

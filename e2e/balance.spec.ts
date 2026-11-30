@@ -25,7 +25,26 @@ test.describe('number balance', () => {
     await expect(page.locator('.pb-bal__beam')).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Frog' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Weigh' })).toBeVisible();
-    await expect(page.locator('.pb-bal__tile--given').first()).toBeVisible();
+    await expect(page.locator('.pb-bal__tile--given').first()).toHaveText('3');
+    await expect(page.getByRole('status')).toHaveText('Tap + Frog.');
+    await expect(page.getByRole('button', { name: '+ Frog' })).toHaveClass(/is-next/);
+    expect(problems).toEqual([]);
+  });
+
+  test('three frogs and a weigh balance within 15 seconds', async ({ page }) => {
+    const problems = trackProblems(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/play/balance/');
+
+    const started = Date.now();
+    await page.getByRole('button', { name: '+ Frog' }).click();
+    await page.getByRole('button', { name: '+ Frog' }).click();
+    await page.getByRole('button', { name: '+ Frog' }).click();
+    await expect(page.getByRole('status')).toHaveText('Tap Weigh.');
+    await page.getByRole('button', { name: 'Weigh' }).click();
+    await expect(page.locator('.pb-bal__win')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('It balances!')).toBeVisible();
+    expect(Date.now() - started).toBeLessThan(15_000);
     expect(problems).toEqual([]);
   });
 
@@ -39,7 +58,7 @@ test.describe('number balance', () => {
     await page.getByRole('button', { name: 'Weigh' }).click();
 
     await expect(page.locator('.pb-bal__win')).toHaveCount(0);
-    await expect(page.locator('.pb-bal__target')).toContainText(/heavier/i);
+    await expect(page.locator('.pb-bal__target')).toHaveText('Tap + Frog again.');
     expect(problems).toEqual([]);
   });
 

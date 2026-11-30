@@ -120,6 +120,16 @@ export function equationOf(state: BalanceState): string {
  */
 export type BalanceLevel = 1 | 2 | 3;
 
+/**
+ * The first puzzle is always three. A four-year-old counting out nine frogs
+ * before they have seen the scale move has not yet been taught anything.
+ */
+export const OPENING_PUZZLE: BalancePuzzle = {
+  id: 'opening',
+  left: [3],
+  targetTotal: 3,
+};
+
 export function generatePuzzle(level: BalanceLevel, seed: number): BalancePuzzle {
   const rand = mulberry32(seed);
   if (level === 1) {

@@ -1,5 +1,5 @@
 import { CreatureGlyph, Segmented } from '@puzzlebloom/ui';
-import { type CSSProperties, useEffect } from 'react';
+import { type CSSProperties, useEffect, useRef } from 'react';
 import { BalanceCanvas } from './BalanceCanvas';
 import { BalanceJuice } from './BalanceJuice';
 import { balanceManifest } from './manifest';
@@ -75,24 +75,28 @@ export function BalanceGame({ onExit }: Props) {
   // way — see ADR-009.
   const canvasBeam = useHtmlInCanvas();
 
-  // Announce the outcome politely. aria-live rather than an alert, because a
-  // wrong weigh is information, not an error, and information gets phrased
-  // as what to try rather than what was done wrong.
+  const taught = useRef(false);
   useEffect(() => {
-    if (status === 'solved') return; // the win panel speaks for itself
+    if (status === 'solved') taught.current = true;
   }, [status]);
-
-  const heavier = leftSum > rightSum ? 'left' : rightSum > leftSum ? 'right' : 'level';
+  const guide =
+    taught.current || status === 'solved'
+      ? null
+      : rightSum < leftSum
+        ? 'frog'
+        : rightSum > leftSum
+          ? 'lift'
+          : 'weigh';
   const verdict =
     status === 'solved'
-      ? 'Balanced!'
-      : game.state.weighed
-        ? heavier === 'left'
-          ? 'The numeral side is heavier — count on more frogs.'
-          : heavier === 'right'
-            ? 'Too many — take a frog off.'
-            : 'Level!'
-        : 'Add frogs or tiles, then weigh.';
+      ? ''
+      : rightSum === 0
+        ? 'Tap + Frog.'
+        : rightSum < leftSum
+          ? 'Tap + Frog again.'
+          : rightSum > leftSum
+            ? 'Take a frog off.'
+            : 'Tap Weigh.';
 
   return (
     <div className={`pb-play pb-balance${status === 'solved' ? ' is-solved' : ''}`}>
@@ -114,7 +118,7 @@ export function BalanceGame({ onExit }: Props) {
           onChange={(v) => game.chooseLevel(Number(v) as 1 | 2 | 3)}
           size="sm"
         />
-        <p className="pb-bal__target" aria-live="polite">
+        <p className="pb-bal__target" role="status">
           {verdict}
         </p>
       </header>
@@ -147,12 +151,16 @@ export function BalanceGame({ onExit }: Props) {
         <div className="pb-bal__frogs">
           <p className="pb-bal__tray-label">Frogs (worth 1 each)</p>
           <div className="pb-bal__frog-btns">
-            <button type="button" className="pb-btn pb-btn--secondary" onClick={game.dropFrog}>
+            <button
+              type="button"
+              className={`pb-btn pb-btn--secondary${guide === 'frog' ? ' is-next' : ''}`}
+              onClick={game.dropFrog}
+            >
               + Frog
             </button>
             <button
               type="button"
-              className="pb-btn pb-btn--secondary"
+              className={`pb-btn pb-btn--secondary${guide === 'lift' ? ' is-next' : ''}`}
               onClick={game.liftFrog}
               disabled={game.state.right.frogs === 0}
             >
@@ -161,7 +169,11 @@ export function BalanceGame({ onExit }: Props) {
           </div>
         </div>
         <div className="pb-bal__actions">
-          <button type="button" className="pb-btn pb-btn--loud" onClick={game.doWeigh}>
+          <button
+            type="button"
+            className={`pb-btn pb-btn--loud${guide === 'weigh' ? ' is-next' : ''}`}
+            onClick={game.doWeigh}
+          >
             Weigh
           </button>
           <button type="button" className="pb-btn" onClick={game.resetPan} disabled={status === 'solved'}>

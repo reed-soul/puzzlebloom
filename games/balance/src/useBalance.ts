@@ -8,6 +8,7 @@ import {
   equationOf,
   generatePuzzle,
   leftTotal,
+  OPENING_PUZZLE,
   panTotal,
   removeFrog,
   removeTopTile,
@@ -27,22 +28,24 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export type BalanceStatus = 'playing' | 'solved';
 
+function puzzleFor(level: BalanceLevel, seed: number) {
+  return seed === 0 ? OPENING_PUZZLE : generatePuzzle(level, seed);
+}
+
 export function useBalance(initialLevel: BalanceLevel = 1) {
   const [round, setRound] = useState(() => ({
     level: initialLevel,
-    seed: 1 + Math.floor(Math.random() * 10000),
+    seed: initialLevel === 1 ? 0 : 1 + Math.floor(Math.random() * 10000),
   }));
 
   // One state, one source: the round (level + seed) derives the puzzle, the
   // puzzle starts the balance. Mutations that stay inside a puzzle only touch
   // `state`; anything that changes the puzzle replaces the round.
-  const [state, setState] = useState<BalanceState>(() =>
-    createBalance(generatePuzzle(round.level, round.seed)),
-  );
+  const [state, setState] = useState<BalanceState>(() => createBalance(puzzleFor(round.level, round.seed)));
   const [puzzleRound, setPuzzleRound] = useState(round);
   if (puzzleRound !== round) {
     setPuzzleRound(round);
-    setState(createBalance(generatePuzzle(round.level, round.seed)));
+    setState(createBalance(puzzleFor(round.level, round.seed)));
   }
 
   const puzzle = state.puzzle;
