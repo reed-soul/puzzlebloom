@@ -7,6 +7,8 @@
  * asserted once here instead of being re-guessed in every component.
  */
 
+import { nextHint as nextHintFromEngine } from './game/hints.js';
+
 export {
   DIFFICULTIES,
   DIFFICULTY_IDS,
@@ -48,7 +50,7 @@ export {
   nextStep,
   TECHNIQUES,
 } from './engine/techniques.js';
-export { analysisFor, nextHint } from './game/hints.js';
+export { analysisFor } from './game/hints.js';
 export { disposeWorker, requestPuzzle } from './game/puzzles.js';
 export { decode, encode, fromText, SAVE_VERSION, toText } from './game/serialize.js';
 export {
@@ -114,6 +116,14 @@ export interface HintResult {
   focus?: number[];
   cells?: number[];
   step?: HintStep;
+}
+
+/**
+ * Typed face of the JS hint ladder. The implementation lives in hints.js;
+ * this wrapper is the contract the rest of the garden is allowed to see.
+ */
+export function nextHint(game: SudokuGame): HintResult {
+  return nextHintFromEngine(game) as HintResult;
 }
 
 export interface LoadedPuzzle {
