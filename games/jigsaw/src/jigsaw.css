@@ -4,9 +4,18 @@
  */
 
 .pb-piece {
+  position: relative;
   width: min(100%, var(--pb-page));
   margin: 0 auto;
   padding: clamp(0.75rem, 2vw, 1.5rem) clamp(0.75rem, 3vw, 2rem) 7rem;
+}
+
+.pb-piece__lesson {
+  margin: 0 0 1rem;
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-md);
+  color: var(--pb-ink);
+  text-align: center;
 }
 
 .pb-piece .pb-play__bar {
@@ -30,8 +39,10 @@
   cursor: pointer;
 }
 
-.pb-piece .pb-back:hover {
-  background: var(--pb-surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .pb-piece .pb-back:hover {
+    background: var(--pb-surface-2);
+  }
 }
 
 .pb-piece .pb-play__meta {
@@ -145,8 +156,10 @@
   font-weight: 700;
 }
 
-.pb-piece-cell:hover {
-  background: var(--pb-surface-3);
+@media (hover: hover) and (pointer: fine) {
+  .pb-piece-cell:hover {
+    background: var(--pb-surface-3);
+  }
 }
 
 .pb-piece-cell.is-on {
@@ -217,6 +230,59 @@
 }
 .pb-piece-slot.is-selected {
   outline: 3px solid var(--pb-brand);
+}
+
+.pb-piece-slot.is-opening {
+  animation: pb-piece-guide 1.15s ease-in-out infinite;
+  z-index: 1;
+}
+
+@keyframes pb-piece-guide {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--pb-brand) 50%, transparent);
+  }
+}
+
+.pb-piece__celebrate {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--pb-page) 62%, transparent);
+  animation: pb-piece-celebrate-in 0.4s ease-out forwards;
+}
+
+.pb-piece__celebrate p {
+  margin: 0;
+  font-family: var(--pb-font-display);
+  font-size: var(--pb-fs-2xl);
+  color: var(--pb-ink);
+  text-align: center;
+  padding: 0.4rem 1.1rem;
+  border: 2px solid var(--pb-line);
+  border-radius: var(--pb-r-pill);
+  background: var(--pb-surface);
+  box-shadow: 0 4px 0 var(--pb-line);
+}
+
+@keyframes pb-piece-celebrate-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-piece-slot.is-opening,
+  .pb-piece__celebrate {
+    animation-duration: 0.01s;
+  }
 }
 .pb-piece-slot svg {
   width: 100%;

@@ -1,7 +1,37 @@
-import { createJigsaw, isSolved, type Size, tap } from '@puzzlebloom/jigsaw-engine';
+import {
+  createJigsaw,
+  createOpening,
+  firstMisplaced,
+  isSolved,
+  type JigsawState,
+  type Size,
+  tap,
+} from '@puzzlebloom/jigsaw-engine';
 import { Button, chime, Icon, Segmented } from '@puzzlebloom/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import './jigsaw.css';
+
+const FIRST_SWAP_MS = 4000;
+
+function openingSlot(state: JigsawState, firstSwap: boolean): number | null {
+  if (firstSwap || isSolved(state)) return null;
+  if (state.selected === null) return firstMisplaced(state);
+  const home = state.pieces[state.selected];
+  return home === state.selected ? firstMisplaced(state) : home;
+}
+
+function openingLesson(
+  firstSwap: boolean,
+  celebrating: boolean,
+  selected: number | null,
+  solved: boolean,
+): string {
+  if (solved) return 'The garden is whole.';
+  if (celebrating && firstSwap) return 'The pieces swapped!';
+  if (!firstSwap && selected !== null) return 'Tap the glowing piece it belongs with.';
+  if (!firstSwap) return 'Tap the glowing piece.';
+  return 'Tap one piece, then another. They swap.';
+}
 
 interface Props {
   onExit?: () => void;
@@ -34,7 +64,21 @@ function GardenSlice({ index, n }: { index: number; n: number }) {
 export function PieceGardenGame({ onExit }: Props) {
   const [size, setSize] = useState<Size>(3);
   const [seed, setSeed] = useState(() => 1 + Math.floor(Math.random() * 10000));
-  const [state, setState] = useState(() => createJigsaw(3, seed));
+  const [state, setState] = useState(() => createOpening(3));
+  const [firstSwap, setFirstSwap] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
+  const solved = isSolved(state);
+  const opening = openingSlot(state, firstSwap);
+
+  useEffect(() => {
+    if (!firstSwap || solved) {
+      setCelebrating(false);
+      return;
+    }
+    setCelebrating(true);
+    const clear = window.setTimeout(() => setCelebrating(false), FIRST_SWAP_MS);
+    return () => window.clearTimeout(clear);
+  }, [firstSwap, solved]);
 
   const deal = (nextSize: Size, nextSeed: number) => {
     setSize(nextSize);
@@ -44,11 +88,12 @@ export function PieceGardenGame({ onExit }: Props) {
 
   const onSlot = (slot: number) => {
     const next = tap(state, slot);
-    if (next.swaps > state.swaps) chime(isSolved(next) ? 0.85 : 0.4);
+    if (next.swaps > state.swaps) {
+      chime(isSolved(next) ? 0.85 : 0.4);
+      setFirstSwap(true);
+    }
     setState(next);
   };
-
-  const solved = isSolved(state);
 
   return (
     <div className="pb-play pb-piece">
@@ -63,6 +108,9 @@ export function PieceGardenGame({ onExit }: Props) {
           <span className="pb-play__level">Piece Garden</span>
         </div>
       </header>
+      <p className="pb-piece__lesson" role="status">
+        {openingLesson(firstSwap, celebrating, state.selected, solved)}
+      </p>
       <div className="pb-play__body">
         {/* biome-ignore lint/a11y/useSemanticElements: ARIA grid is the sanctioned pattern for an interactive board; a <table> cannot swap pieces */}
         <div
@@ -78,7 +126,7 @@ export function PieceGardenGame({ onExit }: Props) {
               key={slot}
               type="button"
               role="gridcell"
-              className={`pb-piece-slot${state.selected === slot ? ' is-selected' : ''}`}
+              className={`pb-piece-slot${state.selected === slot ? ' is-selected' : ''}${opening === slot ? ' is-opening' : ''}`}
               aria-label={`Piece ${picture + 1}`}
               onClick={() => onSlot(slot)}
             >
@@ -87,9 +135,9 @@ export function PieceGardenGame({ onExit }: Props) {
           ))}
         </div>
         <aside className="pb-play__side">
-          <p className="pb-calm-note">
-            Tap one piece, then another. They swap. Keep going until the painted jar sits still.
-          </p>
+          {firstSwap && !solved ? (
+            <p className="pb-calm-note">Keep going until the painted jar sits still.</p>
+          ) : null}
           <Segmented
             label="Pieces"
             value={String(size)}
@@ -106,6 +154,11 @@ export function PieceGardenGame({ onExit }: Props) {
           </Button>
         </aside>
       </div>
+      {celebrating && firstSwap && !solved ? (
+        <div className="pb-piece__celebrate" aria-hidden="true">
+          <p>The pieces swapped!</p>
+        </div>
+      ) : null}
       {solved ? (
         <div className="pb-win" role="dialog" aria-modal="true" aria-labelledby="pb-piece-win">
           <div className="pb-win__card">

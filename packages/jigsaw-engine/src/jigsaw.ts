@@ -42,6 +42,19 @@ export function createJigsaw(size: Size, seed: number): JigsawState {
   return { size, pieces, selected: null, swaps: 0 };
 }
 
+/** One swapped pair, so the first two glowing taps restore the picture. */
+export function createOpening(size: Size = 3): JigsawState {
+  const n = size * size;
+  const pieces = Array.from({ length: n }, (_, i) => i);
+  [pieces[0], pieces[1]] = [pieces[1], pieces[0]];
+  return { size, pieces, selected: null, swaps: 0 };
+}
+
+export function firstMisplaced(state: JigsawState): number | null {
+  const slot = state.pieces.findIndex((picture, index) => picture !== index);
+  return slot < 0 ? null : slot;
+}
+
 function isIdentity(pieces: readonly number[]): boolean {
   return pieces.every((p, i) => p === i);
 }
