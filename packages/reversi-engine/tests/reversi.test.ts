@@ -15,7 +15,8 @@ describe('lily pads', () => {
     const start = createReversi();
     const moves = legalMoves(start);
     expect(moves).toHaveLength(4);
-    const next = place(start, moves[0]);
+    expect(moves).toContain(26);
+    const next = place(start, 26);
     expect(counts(next).sun).toBeGreaterThan(2);
     expect(next.turn).toBe(2);
   });
